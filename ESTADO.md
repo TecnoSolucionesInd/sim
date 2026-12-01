@@ -381,6 +381,17 @@ Ver **REDISENO.md** (archivo de continuación: qué está hecho, qué falta y c�
 común, Administración, Equipos, Plan, Informes, Formatos, Agua y Materiales. Hechos también Costos (falta verlo con datos reales y su PDF) y la plantilla. Congelamiento va por fases y se queda oscuro con el tema de la portada (`apps/cong/tema.css`): fases 1 (base) y 2 (gráficas) hechas; falta el detalle (fase 3).
 
 ## Bitácora
+- 2026-12-01: Aplicativo nuevo **Ósmosis inversa** (`apps/oi/`, id `oi`, en construcción): análisis de los R-301 y R-302.
+  Módulos: Resumen (estado por módulo, KPIs, lectura en texto, membranas frente a la referencia, fuera de rango),
+  Calidad del agua, Operación y filtros, Membranas (housings), Químicos (g/m³ por módulo, cambios de filtros) y Lecturas
+  (tabla con fuera de rango y Excel). `calculo.js` ubica los campos del R-301 por título de sección y etiqueta (no por id) y
+  toma los límites de la plantilla. Indicadores: rechazo y paso de sales, recuperación, ΔP de filtros, flujo corregido a 25 °C
+  (TCF 2640), permeabilidad normalizada (flujo 25 °C ÷ presión neta, con presión osmótica estimada de la conductividad: TDS ≈
+  0,67 CE; π ≈ TDS/1450). Referencia: primeros 7 días con datos de cada módulo; criterio de CIP −10 % permeabilidad o +10 %
+  paso de sales. Housing sospechoso: > 1,5 × la mediana de los otros. Lee `datos/fmt/registros` (codigo R-301 y R-302, sin
+  filtro de fecha: sin índice compuesto) y plantillas R-301. Regla nueva de lectura para `oi` (publicar en la consola).
+  De paso: Materiales e inventario no reconocía el módulo del R-301 (el campo guarda el equipo como objeto) y su producción
+  de permeado salía vacía; corregido `moduloDe` en `apps/mat/calculo.js`.
 - 2026-11-25: Portal (index.html) lento al navegar. Medido con CPU ×4 y sin aceleración gráfica (como un equipo con la
   aceleración desactivada): ~20 cuadros/s al desplazarse o pasar el mouse y ~12 al cambiar de pestaña; ahora ~55–60 en todo.
   Causas: resplandores de fondo animados con filtro blur bajo la barra superior con backdrop-filter y una capa de ruido con

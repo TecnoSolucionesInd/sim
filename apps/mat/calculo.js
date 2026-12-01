@@ -12,7 +12,8 @@ export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStar
 export const sumarDias = (f, n) => { const d = D(f); d.setDate(d.getDate() + Math.round(n)); return iso(d); };
 export const sumarMeses = (f, n) => { const d = D(f); d.setMonth(d.getMonth() + n); return iso(d); };
 export const dias = (a, b) => Math.round((D(b) - D(a)) / 864e5);   // b − a
-export const moduloDe = (cod) => { const m = String(cod || '').match(/(\d+)\s*$/); return m ? 'OI-' + m[1].slice(-2).padStart(2, '0') : ''; };
+// El campo del formato guarda el equipo como objeto { codigo, descripcion }; también se acepta un texto
+export const moduloDe = (x) => { const cod = x && typeof x === 'object' ? x.codigo : x; const m = String(cod || '').match(/(\d+)\s*$/); return m ? 'OI-' + m[1].slice(-2).padStart(2, '0') : ''; };
 const suma = (a, f = (x) => x) => a.reduce((s, x) => s + f(x), 0);
 
 // ---------- lectura de registros ----------

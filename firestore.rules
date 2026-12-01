@@ -80,6 +80,11 @@ service cloud.firestore {
       allow read: if coleccion in ['registros', 'plantillas'] && puedeLeer('mat');
     }
 
+    // Ósmosis inversa analiza los registros R-301 y R-302 (solo lectura)
+    match /datos/fmt/{coleccion}/{resto=**} {
+      allow read: if coleccion in ['registros', 'plantillas'] && puedeLeer('oi');
+    }
+
     // Agua de planta lee las muestras del R-303 y los turnos de la configuración de formatos
     match /datos/fmt/{coleccion}/{resto=**} {
       allow read: if coleccion in ['registros', 'plantillas', 'config'] && puedeLeer('agua');

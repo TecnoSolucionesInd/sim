@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ósmosis inversa · SIM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#E4E9EF; --card:#FFFFFF; --card2:#F3F5F7; --line:#D5DDE5; --ink:#1B2733; --ink2:#46535F; --muted:#6A7684;
+  --nav:#1D2E40; --nav2:#26405A; --navink:#C9D4DF; --accent:#2BA6A0;
+  --ok:#2f8f4e; --warn:#c98500; --bad:#cc3d3d;
+  --m1:#2a78d6; --m2:#eb6834;
+  --r:12px; --sh:0 1px 2px rgba(20,32,46,.06),0 4px 14px rgba(20,32,46,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;cursor:pointer}
+#hd{background:var(--nav);color:#fff;padding:14px 24px 0;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(10,20,30,.18)}
+#hd .row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#hd .ico{width:38px;height:38px;border-radius:10px;background:rgba(43,166,160,.18);display:grid;place-items:center;flex:0 0 38px}
+#hd h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.01em}
+#hd .sub{font-size:12px;color:#9FB1C3;margin-top:1px}
+#hd .tt{flex:1;min-width:200px}
+#hd .meta{font-size:12px;color:#9FB1C3;text-align:right}
+#hd .meta b{color:#fff;font-weight:600}
+#tabs{display:flex;gap:2px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{background:transparent;border:0;color:var(--navink);padding:10px 16px;font-size:13.5px;border-bottom:3px solid transparent;white-space:nowrap}
+#tabs button:hover{color:#fff}
+#tabs button.on{color:#fff;border-bottom-color:var(--accent);font-weight:600}
+#view{padding:18px 24px 90px;max-width:1500px;margin:0 auto}
+.tb{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:12px 16px;margin-bottom:14px}
+.tb .blk{display:flex;flex-direction:column;gap:5px}
+.tb .blk>span{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tb .sp{flex:1}
+.tb .info{font-size:12px;color:var(--muted);text-align:right}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card2)}
+.seg button{border:0;background:transparent;padding:6px 12px;font-size:12.5px;color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--nav);color:#fff}
+.chk{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink2);min-height:32px}
+.btn{font-size:12.5px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--card2)}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;min-width:0}
+.card h3{margin:0;font-size:14px;font-weight:650}
+.card .hint{font-size:12px;color:var(--muted);margin:2px 0 10px;line-height:1.45}
+.ch{position:relative;height:270px}
+.ch.sm{height:220px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--ink2);margin-bottom:8px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.leg i.dash{height:0;border-top:2px dashed;border-radius:0;width:14px;vertical-align:3px}
+/* módulo */
+.mod{border-top:4px solid var(--mc)}
+.mod .mh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.mod .mh h3{font-size:16px}
+.mod .mh small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+.kg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.k{background:var(--card2);border-radius:10px;padding:10px 12px;min-width:0}
+.k small{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
+.k b{display:block;font-size:20px;font-weight:650;margin:4px 0 1px;letter-spacing:-.01em}
+.k b em{font-style:normal;font-size:12px;font-weight:500;color:var(--ink2);margin-left:3px}
+.k span{font-size:11.5px;color:var(--ink2)}
+.k.bad{box-shadow:inset 3px 0 0 var(--bad)}.k.warn{box-shadow:inset 3px 0 0 var(--warn)}.k.ok{box-shadow:inset 3px 0 0 var(--ok)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.st.ok{color:var(--ok);background:rgba(47,143,78,.1)}
+.st.warn{color:#9a6600;background:rgba(201,133,0,.12)}
+.st.bad{color:var(--bad);background:rgba(204,61,61,.1)}
+.st.mut{color:var(--muted);background:var(--card2)}
+.lect{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:7px}
+.lect li{font-size:13px;line-height:1.45;padding-left:16px;position:relative;color:var(--ink2)}
+.lect li::before{content:"";position:absolute;left:2px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.lect li.warn::before{background:var(--warn)}.lect li.bad::before{background:var(--bad)}
+.lect li b{color:var(--ink)}
+.mem{margin-top:12px;border-top:1px solid #E8EDF2;padding-top:10px}
+.mem .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:6px}
+.vb{display:flex;align-items:center;gap:10px;font-size:12.5px;padding:4px 0}
+.vb span:first-child{flex:0 0 170px;color:var(--ink2)}
+.vb .bar{flex:1;height:8px;border-radius:5px;background:#E8EDF2;position:relative;overflow:hidden}
+.vb .bar i{position:absolute;top:0;bottom:0;border-radius:5px}
+.vb .bar s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad);opacity:.6}
+.vb b{flex:0 0 64px;text-align:right;font-weight:650}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--card2);position:sticky;top:0}
+.tbl td{padding:7px 8px;border-bottom:1px solid #E8EDF2;vertical-align:middle;white-space:nowrap}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl td.fx{color:var(--bad);font-weight:650;background:rgba(204,61,61,.06)}
+.tbl .sm{font-size:11px;color:var(--muted)}
+.tbl th .u{text-transform:none;letter-spacing:0;font-weight:500}
+.scroll{overflow:auto;max-height:640px}
+.al{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #E8EDF2}
+.al:last-child{border-bottom:0}
+.al .dt{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:0 0 8px;background:var(--bad)}
+.al b{display:block;font-size:13px}
+.al span{font-size:12px;color:var(--ink2)}
+.vacio{color:var(--muted);font-size:13px;padding:18px 0;text-align:center}
+.aviso{background:#FFF7E6;border:1px solid #F0D49A;color:#6B4B00;border-radius:var(--r);padding:11px 14px;margin-bottom:14px;font-size:13px;line-height:1.5}
+.aviso.bad{background:#FDECEC;border-color:#F1B9B9;color:#7A1F1F}
+.nota{font-size:12px;color:var(--muted);line-height:1.5;margin-top:10px}
+.hs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 12px}
+.hs div{background:var(--card2);border-radius:10px;padding:9px 10px;text-align:center}
+.hs div.bad{background:rgba(204,61,61,.08);box-shadow:inset 0 0 0 1px rgba(204,61,61,.35)}
+.hs small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.hs b{display:block;font-size:17px;font-weight:650;margin-top:3px}
+.hs span{font-size:11px;color:var(--ink2)}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--nav);color:#fff;padding:11px 16px;border-radius:10px;box-shadow:var(--sh);z-index:50;font-size:13px}
+.toast.err{background:var(--bad)}
+@media (max-width:1100px){.kg{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:900px){
+  .grid>*{grid-column:span 12!important}
+  #view{padding:14px 16px 90px}
+  #hd{padding:12px 16px 0}
+  #hd .meta{display:none}
+  .tb .info{text-align:left;flex-basis:100%}
+  .vb span:first-child{flex-basis:130px}
+  .hs{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+  .hs b{font-size:14px}
+}
+@media (max-width:480px){.k b{font-size:17px}.ch{height:240px}}
+</style>
+<link rel="stylesheet" href="../../core/tema-panel.css">
+</head>
+<body>
+<header id="hd">
+  <div class="row">
+    <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5FD3CC" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h18"/><path d="M7 4v16M17 4v16" stroke-dasharray="2 2.5"/></svg></div>
+    <div class="tt"><h1>Ósmosis inversa</h1><div class="sub">Análisis de operación y calidad · OI-01 y OI-02</div></div>
+    <div class="meta" id="meta"></div>
+  </div>
+  <nav id="tabs"></nav>
+</header>
+<main id="view"><div class="vacio">Cargando registros…</div></main>
+
+<script type="module">
+import { iniciarApp } from '../../core/core.js';
+import { getDocs, collection, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import * as K from './calculo.js';
+
+const ctx = await iniciarApp({ appId: 'oi', layout: 'minimo' });
+const db = ctx.db;
+const COL = { 'OI-01': '#2a78d6', 'OI-02': '#eb6834' };
+const COL_INS = ['#2a78d6', '#eb6834', '#1baf7a', '#7a5bbf', '#c98500'];
+const ST = { regs301: [], regs302: [], pl301: [], err: '', vista: (location.hash || '').slice(1) || 'resumen', periodo: 30, modulo: 'all', aprob: false };
+let CH = [];
+
+// ---------- utilidades ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (x, d = 1) => (x == null || !Number.isFinite(x) ? '—' : Number(x).toLocaleString('es-PE', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const sg = (x, d = 1) => (x == null ? '—' : (x > 0 ? '+' : x < 0 ? '−' : '') + nf(Math.abs(x), d));
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+const fd = (f) => (f ? `${f.slice(8, 10)}-${MES[Number(f.slice(5, 7)) - 1]}` : '—');
+const fdl = (f) => (f ? `${f.slice(8, 10)}-${MES[Number(f.slice(5, 7)) - 1]}-${f.slice(2, 4)}` : '—');
+const fts = (t) => { const d = new Date(t); return `${String(d.getDate()).padStart(2, '0')}-${MES[d.getMonth()]}`; };
+const ftsh = (t) => { const d = new Date(t); return `${fts(t)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const $ = (s) => document.querySelector(s);
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hoy = iso(new Date());
+function toast(t, tipo = '') { const d = document.createElement('div'); d.className = 'toast ' + tipo; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
+
+// ---------- datos ----------
+const lista = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+async function cargar() {
+  try {
+    const R = collection(db, 'datos', 'fmt', 'registros');
+    const [a, b, p] = await Promise.all([
+      getDocs(query(R, where('codigo', '==', 'R-301'))),
+      getDocs(query(R, where('codigo', '==', 'R-302'))),
+      getDocs(query(collection(db, 'datos', 'fmt', 'plantillas'), where('codigo', '==', 'R-301')))
+    ]);
+    ST.regs301 = lista(a); ST.regs302 = lista(b); ST.pl301 = lista(p); ST.err = '';
+  } catch (e) {
+    ST.err = e.code === 'permission-denied'
+      ? 'No se pudieron leer los registros de formatos: publique las reglas de Firestore actualizadas (permiten a este aplicativo leer los R-301 y R-302).'
+      : 'No se pudieron leer los registros de formatos: ' + (e.code || e.message);
+  }
+}
+
+function calcular() {
+  const todas = K.lecturasR301(ST.regs301, ST.pl301, { soloAprobados: ST.aprob });
+  const mapa = ST.pl301[0] ? K.mapaR301(ST.pl301[0].def || ST.pl301[0].trabajo) : { lim: {}, cal: {}, hou: {} };
+  const LIM = K.limites(mapa);
+  const desde = ST.periodo ? iso(new Date(Date.now() - ST.periodo * 864e5)) : '';
+  const mods = ST.modulo === 'all' ? K.MODS : [ST.modulo];
+  const L = todas.filter(x => (!desde || x.fecha >= desde) && mods.includes(x.modulo));
+  const salidas = K.salidasR302(ST.regs302, desde).filter(s => s.tipo !== 'quimico' || !s.modulo || mods.includes(s.modulo) || s.modulo === 'Ambos');
+  const base = Object.fromEntries(K.MODS.map(m => [m, K.lineaBase(todas, m)]));
+  const diario = !ST.periodo || ST.periodo > 31;
+  const CAMPOS = ['condA', 'condP', 'condR', 'condRest', 'rechazo', 'paso', 'phA', 'phP', 'phR', 'durA', 'durP', 'tA', 'alP', 'peP', 'alQ', 'peQ', 'rec', 'mmDP', 'caDP', 'qN', 'kN', 'ndp'];
+  const P = diario ? K.porDia(L, CAMPOS) : L;
+  return { todas, L, P, LIM, desde, mods, salidas, base, diario };
+}
+
+// ---------- estructura ----------
+const VISTAS = [
+  { id: 'resumen', nombre: 'Resumen' },
+  { id: 'calidad', nombre: 'Calidad del agua' },
+  { id: 'operacion', nombre: 'Operación y filtros' },
+  { id: 'membranas', nombre: 'Membranas' },
+  { id: 'quimicos', nombre: 'Químicos' },
+  { id: 'lecturas', nombre: 'Lecturas' }
+].filter(v => ctx.puedeModulo(v.id));
+
+function tabs() {
+  $('#tabs').innerHTML = VISTAS.map(v => `<button class="${v.id === ST.vista ? 'on' : ''}" data-v="${v.id}">${v.nombre}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { ST.vista = b.dataset.v; history.replaceState(null, '', '#' + ST.vista); render(); });
+}
+
+function barra(C) {
+  const n = C.L.length, dias = new Set(C.L.map(x => x.fecha)).size;
+  return `<div class="tb">
+    <div class="blk"><span>Periodo</span><div class="seg" id="sP">${[[7, '7 días'], [30, '30 días'], [90, '90 días'], [0, 'Todo']].map(([v, t]) => `<button data-v="${v}" class="${ST.periodo === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    <div class="blk"><span>Módulo</span><div class="seg" id="sM">${[['all', 'Ambos'], ...K.MODS.map(m => [m, m])].map(([v, t]) => `<button data-v="${v}" class="${ST.modulo === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    <label class="chk"><input type="checkbox" id="cA" ${ST.aprob ? 'checked' : ''}> Solo aprobados</label>
+    <div class="sp"></div>
+    <div class="info"><b>${n}</b> lecturas del R-301 en ${dias} día${dias === 1 ? '' : 's'}${C.diario ? ' · gráficas con promedio diario' : ''}</div>
+  </div>`;
+}
+function eventosBarra() {
+  $('#sP').querySelectorAll('button').forEach(b => b.onclick = () => { ST.periodo = Number(b.dataset.v); render(); });
+  $('#sM').querySelectorAll('button').forEach(b => b.onclick = () => { ST.modulo = b.dataset.v; render(); });
+  $('#cA').onchange = (e) => { ST.aprob = e.target.checked; render(); };
+}
+
+function render() {
+  CH.forEach(c => c.destroy()); CH = [];
+  tabs();
+  $('#meta').innerHTML = `Hoy <b>${fdl(hoy)}</b>`;
+  const v = $('#view');
+  if (!VISTAS.length) { v.innerHTML = '<div class="vacio">Su usuario no tiene módulos habilitados en este aplicativo.</div>'; return; }
+  if (!VISTAS.some(x => x.id === ST.vista)) ST.vista = VISTAS[0].id;
+  if (ST.err) { v.innerHTML = `<div class="aviso bad">${esc(ST.err)}</div>`; return; }
+  const C = calcular();
+  if (!C.todas.length) { v.innerHTML = `<div class="aviso">Aún no hay registros del R-301 (Control de operación — Planta de ósmosis inversa) enviados o aprobados.</div>`; return; }
+  const fn = { resumen: vResumen, calidad: vCalidad, operacion: vOperacion, membranas: vMembranas, quimicos: vQuimicos, lecturas: vLecturas }[ST.vista];
+  v.innerHTML = barra(C) + '<div id="cont"></div>';
+  eventosBarra();
+  if (!C.L.length) { $('#cont').innerHTML = '<div class="aviso">No hay lecturas en el periodo elegido.</div>'; return; }
+  fn($('#cont'), C);
+}
+
+// ---------- gráficas ----------
+const grid = { color: 'rgba(20,32,46,.07)' };
+// Línea horizontal (límite) como conjunto de datos de dos puntos
+const linea = (label, y, x0, x1, color = '#cc3d3d') => ({ label, data: [{ x: x0, y }, { x: x1, y }], borderColor: color, borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, pointHitRadius: 0, fill: false, order: 9, esLimite: true });
+function serie(C, campo, mod, label, extra = {}) {
+  return { label: label || mod, data: C.P.filter(x => x.modulo === mod && x[campo] != null).map(x => ({ x: x.ts, y: x[campo] })), borderColor: COL[mod], backgroundColor: COL[mod], borderWidth: 2, pointRadius: C.diario ? 1.5 : 2, tension: .25, spanGaps: true, ...extra };
+}
+function grafica(id, datasets, { unidad = '', dec = 1, min, max, beginAtZero = false, tipo = 'line' } = {}) {
+  const el = document.getElementById(id); if (!el) return;
+  const xs = datasets.flatMap(d => d.data.map(p => p.x)).filter(x => x != null);
+  CH.push(new Chart(el, {
+    type: tipo, data: { datasets },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: true, interaction: { mode: 'nearest', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { filter: (t) => !t.dataset.esLimite, callbacks: { title: (it) => it[0] ? ftsh(it[0].raw.x) : '', label: (t) => ` ${t.dataset.label}: ${nf(t.raw.y, dec)} ${unidad}` } } },
+      scales: { x: { type: 'linear', min: xs.length ? Math.min(...xs) : undefined, max: xs.length ? Math.max(...xs) : undefined, grid, ticks: { maxTicksLimit: 8, callback: (v) => fts(v) } },
+        y: { grid, min, max, beginAtZero, ticks: { callback: (v) => nf(v, dec) }, title: { display: !!unidad, text: unidad } } } }
+  }));
+}
+const rangoX = (C) => { const t = C.P.map(x => x.ts); return [Math.min(...t), Math.max(...t)]; };
+const leyMods = (C, extra = '') => `<div class="leg">${C.mods.map(m => `<span><i style="background:${COL[m]}"></i>${m}</span>`).join('')}${extra}</div>`;
+const leyLim = (t) => `<span><i class="dash" style="border-color:#cc3d3d"></i>${t}</span>`;
+
+// ---------- lectura en texto de cada módulo ----------
+function lecturaModulo(m, r, base, LIM, hs, cambios, diasPer) {
+  const out = [];
+  const li = (nivel, html) => out.push(`<li class="${nivel}">${html}</li>`);
+  // conductividad del permeado
+  const sobre = r.ultimo.condP != null && r.ultimo.condP > LIM.condP;
+  const tC = r.tendCondP != null && r.condP ? (r.tendCondP * 7 / r.condP) * 100 : null;   // % por semana
+  li(sobre ? 'bad' : (tC != null && tC > 5 ? 'warn' : ''), `Conductividad del permeado: promedio <b>${nf(r.condP, 0)} µS/cm</b>, última <b>${nf(r.ultimo.condP, 0)}</b> (límite ${nf(LIM.condP, 0)}).${tC != null && Math.abs(tC) >= 2 ? ` ${tC > 0 ? 'Sube' : 'Baja'} ${nf(Math.abs(tC), 0)} % por semana.` : ' Estable.'}`);
+  li(r.rechazo != null && base?.rechazo != null && r.rechazo < base.rechazo - 0.5 ? 'warn' : '', `Rechazo de sales <b>${nf(r.rechazo, 2)} %</b> (paso de sales ${nf(100 - r.rechazo, 2)} %)${base?.rechazo != null ? `; al inicio de los registros era ${nf(base.rechazo, 2)} %` : ''}.`);
+  const recOk = r.rec == null || (r.rec >= LIM.recMin && r.rec <= LIM.recMax);
+  li(recOk ? '' : 'warn', `Recuperación promedio <b>${nf(r.rec, 1)} %</b> (rango ${nf(LIM.recMin, 0)}–${nf(LIM.recMax, 0)} %): ${recOk ? 'dentro del rango' : r.rec < LIM.recMin ? 'baja: se produce menos permeado por m³ alimentado' : 'alta: mayor riesgo de incrustación en las últimas membranas'}.`);
+  if (r.var?.kN != null) {
+    const v = r.var.kN;
+    li(v <= K.CRITERIO.kN ? 'bad' : v <= K.CRITERIO.kN / 2 ? 'warn' : '', `Permeabilidad normalizada (flujo a 25 °C por bar de presión neta): <b>${sg(v, 0)} %</b> frente a la referencia. ${v <= K.CRITERIO.kN ? 'Superó la caída de 10 %: <b>programar limpieza química (CIP)</b>; indica ensuciamiento o incrustación de membranas.' : v <= K.CRITERIO.kN / 2 ? 'Empieza a caer: vigilar.' : 'Sin pérdida significativa.'}`);
+  }
+  if (r.var?.paso != null) {
+    const v = r.var.paso;
+    li(v >= K.CRITERIO.paso ? 'bad' : v >= K.CRITERIO.paso / 2 ? 'warn' : '', `Paso de sales reciente: <b>${sg(v, 0)} %</b> frente a la referencia. ${v >= K.CRITERIO.paso ? 'Superó el aumento de 10 %: revisar incrustación, sellos (o-rings) o daño de membranas.' : 'Normal.'}`);
+  }
+  hs.filter(h => h.sospechoso).forEach(h => li('bad', `<b>Housing ${h.n}</b>: conductividad ${nf(h.relacion, 1)} veces la de los demás housings (${nf(h.prom, 0)} µS/cm). Revisar o-rings e interconectores o la membrana de ese housing.`));
+  if (r.ultimo.caDP != null) li(r.ultimo.caDP > LIM.caDP ? 'bad' : r.ultimo.caDP > LIM.caDP * 0.8 ? 'warn' : '', `ΔP del filtro cartucho: <b>${nf(r.ultimo.caDP, 2)} bar</b> en la última lectura (cambio sobre ${nf(LIM.caDP, 1)} bar).${cambios.length ? ` ${cambios.length} cambio${cambios.length > 1 ? 's' : ''} de cartuchos en el periodo.` : ''}`);
+  if (r.ultimo.mmDP != null && r.ultimo.mmDP > LIM.mmDP) li('bad', `ΔP del filtro multimedia: <b>${nf(r.ultimo.mmDP, 2)} bar</b>, sobre ${nf(LIM.mmDP, 1)} bar: programar retrolavado.`);
+  const phFuera = r.phP != null && (r.phP < LIM.phP.min || r.phP > LIM.phP.max);
+  li(phFuera ? 'warn' : '', `pH promedio: alimentación <b>${nf(r.phA, 1)}</b>, permeado <b>${nf(r.phP, 1)}</b> (permeado ${nf(LIM.phP.min, 1)}–${nf(LIM.phP.max, 1)}).`);
+  return out.join('');
+}
+
+function estadoModulo(r, hs, LIM) {
+  if (!r) return ['mut', 'Sin lecturas'];
+  if (r.limpieza.length || hs.some(h => h.sospechoso) || (r.ultimo.condP != null && r.ultimo.condP > LIM.condP)) return ['bad', 'Requiere acción'];
+  if (r.fuera > 0 || (r.var?.kN != null && r.var.kN <= K.CRITERIO.kN / 2)) return ['warn', 'Revisar'];
+  return ['ok', 'Normal'];
+}
+
+// ---------- RESUMEN ----------
+function vResumen(el, C) {
+  const dias = ST.periodo || 9999;
+  const tarjetas = C.mods.map(m => {
+    const r = K.resumenModulo(C.L, m, C.base[m], C.LIM);
+    if (!r) return `<div class="card c6 mod" style="--mc:${COL[m]}"><div class="mh"><h3>${m}</h3><span class="st mut">Sin lecturas</span></div><div class="vacio">No hay lecturas de este módulo en el periodo.</div></div>`;
+    const hs = K.housings(C.L, m);
+    const cambios = C.salidas.filter(s => s.tipo === 'cambio' && s.modulo === m && /cartucho/i.test(s.nombre));
+    const [cls, txt] = estadoModulo(r, hs, C.LIM);
+    const nivel = (v, max, min) => (v == null ? '' : (max != null && v > max) || (min != null && v < min) ? 'bad' : 'ok');
+    const b = C.base[m];
+    const vbar = (lab, v, crit) => {
+      if (v == null) return '';
+      const pct = Math.max(-30, Math.min(30, v)), w = Math.abs(pct) / 30 * 50;
+      const malo = crit < 0 ? v <= crit : v >= crit;
+      return `<div class="vb"><span>${lab}</span><div class="bar"><s style="left:${50 + (crit / 30) * 50}%"></s><i style="left:${pct < 0 ? 50 - w : 50}%;width:${w}%;background:${malo ? 'var(--bad)' : Math.abs(v) >= Math.abs(crit) / 2 ? 'var(--warn)' : 'var(--ok)'}"></i><s style="left:50%;background:#8896A3;opacity:1;width:1px"></s></div><b>${sg(v, 1)} %</b></div>`;
+    };
+    return `<div class="card c6 mod" style="--mc:${COL[m]}">
+      <div class="mh"><div><h3>${m}</h3><small>${r.n} lecturas · última ${fdl(r.ultimo.fecha)} ${esc(r.ultimo.hora)}</small></div><span class="st ${cls}">${txt}</span></div>
+      <div class="kg">
+        <div class="k ${nivel(r.ultimo.condP, C.LIM.condP)}"><small>Conductividad permeado</small><b class="num">${nf(r.ultimo.condP, 0)}<em>µS/cm</em></b><span>promedio ${nf(r.condP, 0)} · límite ${nf(C.LIM.condP, 0)}</span></div>
+        <div class="k"><small>Rechazo de sales</small><b class="num">${nf(r.rechazo, 2)}<em>%</em></b><span>alimentación ${nf(r.condA, 0)} µS/cm</span></div>
+        <div class="k ${nivel(r.rec, C.LIM.recMax, C.LIM.recMin)}"><small>Recuperación</small><b class="num">${nf(r.rec, 1)}<em>%</em></b><span>rango ${nf(C.LIM.recMin, 0)}–${nf(C.LIM.recMax, 0)} %</span></div>
+        <div class="k"><small>Permeado</small><b class="num">${nf(r.peQ, 1)}<em>m³/h</em></b><span>alimentación ${nf(r.alQ, 1)} m³/h a ${nf(r.alP, 1)} bar</span></div>
+        <div class="k ${nivel(r.ultimo.caDP, C.LIM.caDP)}"><small>ΔP filtro cartucho</small><b class="num">${nf(r.ultimo.caDP, 2)}<em>bar</em></b><span>multimedia ${nf(r.ultimo.mmDP, 2)} bar</span></div>
+        <div class="k ${nivel(r.phP, C.LIM.phP.max, C.LIM.phP.min)}"><small>pH permeado</small><b class="num">${nf(r.phP, 1)}</b><span>alimentación ${nf(r.phA, 1)} · ${nf(r.tA, 1)} °C</span></div>
+      </div>
+      ${r.var ? `<div class="mem"><div class="t">Membranas frente a la referencia (${fd(b.desde)} – ${fd(b.hasta)})</div>
+        ${vbar('Permeabilidad normalizada', r.var.kN, K.CRITERIO.kN)}${vbar('Paso de sales', r.var.paso, K.CRITERIO.paso)}
+        <div class="nota" style="margin-top:4px">La línea roja marca el criterio de limpieza química: −10 % de permeabilidad o +10 % de paso de sales.</div></div>` : ''}
+      <ul class="lect">${lecturaModulo(m, r, b, C.LIM, hs, cambios, dias)}</ul>
+    </div>`;
+  }).join('');
+  const al = K.alertas(C.L, C.LIM).sort((a, b) => b.L.ts - a.L.ts);
+  const porNombre = {}; al.forEach(a => { porNombre[a.nombre] = (porNombre[a.nombre] || 0) + 1; });
+  const [x0, x1] = rangoX(C);
+  el.innerHTML = `<div class="grid">${tarjetas}
+    <div class="card c8"><h3>Conductividad del permeado</h3><div class="hint">Indicador principal de la calidad del agua producida. Si sube de forma sostenida, las membranas pierden capacidad de rechazo.</div>
+      ${leyMods(C, leyLim('Límite ' + nf(C.LIM.condP, 0) + ' µS/cm'))}<div class="ch"><canvas id="gCP"></canvas></div></div>
+    <div class="card c4"><h3>Fuera de rango</h3><div class="hint">${al.length ? `${al.length} valor${al.length > 1 ? 'es' : ''} fuera de los límites del formato en el periodo` : 'Ningún valor fuera de los límites del formato en el periodo.'}</div>
+      ${Object.entries(porNombre).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `<div class="vb"><span>${esc(k)}</span><b>${n}</b></div>`).join('')}
+      <div style="margin-top:8px;max-height:300px;overflow:auto">${al.slice(0, 15).map(a => `<div class="al"><i class="dt"></i><div><b>${esc(a.L.modulo)} · ${esc(a.nombre)}: ${nf(a.v, a.unidad === 'bar' ? 2 : a.unidad === '' ? 1 : 0)} ${esc(a.unidad)}</b><span>${fdl(a.L.fecha)} ${esc(a.L.hora)} · ${a.tipo === 'max' ? 'máximo' : 'mínimo'} ${nf(a.lim, a.unidad === 'bar' ? 1 : 0)} · ${esc(a.L.numero)}</span></div></div>`).join('') || '<div class="vacio">Sin alertas</div>'}</div></div>
+  </div>
+  <p class="nota">Referencia de membranas: promedio de los primeros 7 días con registros de cada módulo. La permeabilidad normalizada corrige el flujo de permeado a 25 °C y lo divide por la presión neta (presión de alimentación − permeado − presión osmótica estimada con las conductividades); así un aumento de presión no oculta el ensuciamiento. Después de una limpieza química conviene tomar una nueva referencia.</p>`;
+  grafica('gCP', [...C.mods.map(m => serie(C, 'condP', m)), linea('Límite', C.LIM.condP, x0, x1)], { unidad: 'µS/cm', dec: 0, beginAtZero: true });
+}
+
+// ---------- CALIDAD ----------
+function vCalidad(el, C) {
+  const [x0, x1] = rangoX(C);
+  const card = (id, t, h, ley, cls = 'c6') => `<div class="card ${cls}"><h3>${t}</h3><div class="hint">${h}</div>${ley}<div class="ch"><canvas id="${id}"></canvas></div></div>`;
+  el.innerHTML = `<div class="grid">
+    ${card('gCP', 'Conductividad del permeado', 'Calidad del agua producida por cada módulo.', leyMods(C, leyLim('Límite ' + nf(C.LIM.condP, 0))))}
+    ${card('gRS', 'Rechazo de sales', '(1 − conductividad del permeado ÷ conductividad de alimentación) × 100. Una caída indica membranas dañadas o incrustadas.', leyMods(C))}
+    ${card('gCA', 'Conductividad de alimentación y rechazo', 'Línea continua: alimentación. Discontinua: rechazo (concentrado). Un cambio en la alimentación explica variaciones del permeado.', leyMods(C, '<span><i class="dash" style="border-color:#6A7684"></i>Rechazo</span>'), 'c12')}
+    ${card('gPH', 'pH', 'Continua: alimentación. Discontinua: permeado. Las líneas rojas marcan el rango del permeado.', leyMods(C, '<span><i class="dash" style="border-color:#6A7684"></i>Permeado</span>' + leyLim('Rango permeado ' + nf(C.LIM.phP.min, 1) + '–' + nf(C.LIM.phP.max, 1))))}
+    ${card('gDU', 'Dureza del permeado', 'ppm CaCO₃. Sube cuando pasan sales de calcio y magnesio por las membranas.', leyMods(C, leyLim('Límite ' + nf(C.LIM.durP, 0))))}
+    ${card('gTE', 'Temperatura de alimentación', 'El agua más caliente produce más permeado pero deja pasar más sales; por eso los indicadores de membranas se corrigen a 25 °C.', leyMods(C), 'c12')}
+  </div>`;
+  grafica('gCP', [...C.mods.map(m => serie(C, 'condP', m)), linea('Límite', C.LIM.condP, x0, x1)], { unidad: 'µS/cm', dec: 0, beginAtZero: true });
+  grafica('gRS', C.mods.map(m => serie(C, 'rechazo', m)), { unidad: '%', dec: 2 });
+  grafica('gCA', [...C.mods.map(m => serie(C, 'condA', m, m + ' alimentación')), ...C.mods.map(m => serie(C, 'condRest', m, m + ' rechazo', { borderDash: [5, 4], pointRadius: 0 }))], { unidad: 'µS/cm', dec: 0 });
+  grafica('gPH', [...C.mods.map(m => serie(C, 'phA', m, m + ' alimentación')), ...C.mods.map(m => serie(C, 'phP', m, m + ' permeado', { borderDash: [5, 4] })), linea('Mín.', C.LIM.phP.min, x0, x1), linea('Máx.', C.LIM.phP.max, x0, x1)], { dec: 1 });
+  grafica('gDU', [...C.mods.map(m => serie(C, 'durP', m)), linea('Límite', C.LIM.durP, x0, x1)], { unidad: 'ppm', dec: 1, beginAtZero: true });
+  grafica('gTE', [...C.mods.map(m => serie(C, 'tA', m)), linea('Límite', C.LIM.tempA, x0, x1)], { unidad: '°C', dec: 1 });
+}
+
+// ---------- OPERACIÓN ----------
+function vOperacion(el, C) {
+  const [x0, x1] = rangoX(C);
+  const cambios = C.salidas.filter(s => s.tipo === 'cambio');
+  const card = (id, t, h, ley, cls = 'c6') => `<div class="card ${cls}"><h3>${t}</h3><div class="hint">${h}</div>${ley}<div class="ch"><canvas id="${id}"></canvas></div></div>`;
+  const marcas = (filtro) => C.mods.map(m => ({ label: m + ' cambio', type: 'scatter', data: cambios.filter(s => s.modulo === m && filtro(s)).map(s => ({ x: s.ts, y: s.dp ?? 0 })), pointStyle: 'triangle', pointRadius: 7, backgroundColor: COL[m], borderColor: '#fff', borderWidth: 1, showLine: false }));
+  const kref = C.mods.map(m => C.base[m]?.kN ? linea(m + ' −10 %', C.base[m].kN * 0.9, x0, x1, COL[m]) : null).filter(Boolean);
+  el.innerHTML = `<div class="grid">
+    ${card('gKN', 'Permeabilidad normalizada de membranas', 'Flujo de permeado corregido a 25 °C por bar de presión neta (m³/h·bar). Es el mejor indicador de ensuciamiento: cuando cae 10 % frente a la referencia (línea discontinua del color de cada módulo) corresponde una limpieza química.', leyMods(C, '<span><i class="dash" style="border-color:#6A7684"></i>Referencia −10 %</span>'), 'c12')}
+    ${card('gCA', 'ΔP del filtro cartucho', 'Entrada − salida. Los triángulos son los cambios de cartuchos registrados en el R-302 (a la altura del ΔP anotado antes del cambio).', leyMods(C, leyLim('Cambio sobre ' + nf(C.LIM.caDP, 1) + ' bar')))}
+    ${card('gMM', 'ΔP del filtro multimedia', 'Entrada − salida. Sobre el límite corresponde retrolavado.', leyMods(C, leyLim('Límite ' + nf(C.LIM.mmDP, 1) + ' bar')))}
+    ${card('gPR', 'Presión de alimentación', 'Si sube para mantener el mismo flujo, las membranas se están ensuciando.', leyMods(C, leyLim('Máximo ' + nf(C.LIM.alP, 0) + ' bar')))}
+    ${card('gRE', 'Recuperación', 'Flujo de permeado ÷ flujo de alimentación.', leyMods(C, leyLim('Rango ' + nf(C.LIM.recMin, 0) + '–' + nf(C.LIM.recMax, 0) + ' %')))}
+    ${card('gFL', 'Flujos', 'Continua: permeado. Discontinua: alimentación.', leyMods(C, '<span><i class="dash" style="border-color:#6A7684"></i>Alimentación</span>'))}
+    ${card('gQN', 'Permeado corregido a 25 °C', 'Flujo de permeado que daría el módulo a 25 °C, para comparar días con distinta temperatura del agua.', leyMods(C))}
+  </div>`;
+  grafica('gKN', [...C.mods.map(m => serie(C, 'kN', m)), ...kref], { unidad: 'm³/h·bar', dec: 3 });
+  grafica('gCA', [...C.mods.map(m => serie(C, 'caDP', m)), ...marcas(s => /cartucho/i.test(s.nombre)), linea('Límite', C.LIM.caDP, x0, x1)], { unidad: 'bar', dec: 2, beginAtZero: true });
+  grafica('gMM', [...C.mods.map(m => serie(C, 'mmDP', m)), linea('Límite', C.LIM.mmDP, x0, x1)], { unidad: 'bar', dec: 2, beginAtZero: true });
+  grafica('gPR', [...C.mods.map(m => serie(C, 'alP', m)), linea('Máximo', C.LIM.alP, x0, x1)], { unidad: 'bar', dec: 1 });
+  grafica('gRE', [...C.mods.map(m => serie(C, 'rec', m)), linea('Mín.', C.LIM.recMin, x0, x1), linea('Máx.', C.LIM.recMax, x0, x1)], { unidad: '%', dec: 1 });
+  grafica('gFL', [...C.mods.map(m => serie(C, 'peQ', m, m + ' permeado')), ...C.mods.map(m => serie(C, 'alQ', m, m + ' alimentación', { borderDash: [5, 4], pointRadius: 0 }))], { unidad: 'm³/h', dec: 1, beginAtZero: true });
+  grafica('gQN', C.mods.map(m => serie(C, 'qN', m)), { unidad: 'm³/h', dec: 2 });
+}
+
+// ---------- MEMBRANAS ----------
+function vMembranas(el, C) {
+  const HC = ['#2a78d6', '#1baf7a', '#c98500', '#cc3d3d', '#7a5bbf'];
+  const [x0, x1] = rangoX(C);
+  el.innerHTML = `<div class="grid">${C.mods.map(m => {
+    const hs = K.housings(C.L, m);
+    return `<div class="card c6 mod" style="--mc:${COL[m]}"><div class="mh"><div><h3>${m} · housings</h3><small>Conductividad promedio del permeado de cada housing en el periodo</small></div>${hs.some(h => h.sospechoso) ? '<span class="st bad">Housing a revisar</span>' : '<span class="st ok">Parejos</span>'}</div>
+      <div class="hs">${hs.map(h => `<div class="${h.sospechoso ? 'bad' : ''}"><small>H${h.n}</small><b class="num">${nf(h.prom, 0)}</b><span>${h.relacion != null ? '× ' + nf(h.relacion, 2) : '—'}</span></div>`).join('')}</div>
+      <div class="leg">${HC.map((c, i) => `<span><i style="background:${c}"></i>Housing ${i + 1}</span>`).join('')}${leyLim('Límite ' + nf(C.LIM.condH, 0))}</div>
+      <div class="ch"><canvas id="gH${m}"></canvas></div>
+      <p class="nota">"× n" compara cada housing con la mediana de los otros cuatro del mismo módulo. Sobre × 1,5 se marca: suele deberse a un o-ring o interconector dañado, o a una membrana deteriorada en ese housing.</p></div>`;
+  }).join('')}
+  <div class="card c12"><h3>Paso de sales y permeabilidad por módulo</h3><div class="hint">Paso de sales (%) en barras y permeabilidad normalizada en línea, promedio por semana. Si el paso de sales sube y la permeabilidad cae a la vez, el ensuciamiento ya afecta la calidad.</div>${leyMods(C)}<div class="ch"><canvas id="gSem"></canvas></div></div></div>`;
+  C.mods.forEach(m => {
+    const pts = C.P.filter(x => x.modulo === m);
+    grafica('gH' + m, [...[0, 1, 2, 3, 4].map(i => ({ label: 'Housing ' + (i + 1), data: pts.filter(x => x.hCond?.[i] != null).map(x => ({ x: x.ts, y: x.hCond[i] })), borderColor: HC[i], backgroundColor: HC[i], borderWidth: 1.8, pointRadius: C.diario ? 1 : 1.5, tension: .25 })), linea('Límite', C.LIM.condH, x0, x1)], { unidad: 'µS/cm', dec: 0, beginAtZero: true });
+  });
+  // semanal
+  const sem = {};
+  C.L.forEach(x => { const d = new Date(x.ts); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = iso(d) + '|' + x.modulo; (sem[k] ||= []).push(x); });
+  const claves = [...new Set(Object.keys(sem).map(k => k.split('|')[0]))].sort();
+  const el2 = document.getElementById('gSem');
+  CH.push(new Chart(el2, { data: { labels: claves.map(fd), datasets: [
+    ...C.mods.map(m => ({ type: 'bar', label: m + ' paso de sales', data: claves.map(k => K.promedio((sem[k + '|' + m] || []).map(x => x.paso))), backgroundColor: COL[m] + '99', yAxisID: 'y' })),
+    ...C.mods.map(m => ({ type: 'line', label: m + ' permeabilidad', data: claves.map(k => K.promedio((sem[k + '|' + m] || []).map(x => x.kN))), borderColor: COL[m], backgroundColor: COL[m], borderWidth: 2, pointRadius: 3, yAxisID: 'y1', tension: .25 }))] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (t) => ` ${t.dataset.label}: ${nf(t.raw, t.dataset.yAxisID === 'y' ? 3 : 3)}${t.dataset.yAxisID === 'y' ? ' %' : ' m³/h·bar'}` } } },
+      scales: { x: { grid: { display: false } }, y: { grid, beginAtZero: true, title: { display: true, text: 'Paso de sales %' }, ticks: { callback: (v) => nf(v, 2) } }, y1: { position: 'right', grid: { display: false }, title: { display: true, text: 'm³/h·bar' }, ticks: { callback: (v) => nf(v, 3) } } } } }));
+}
+
+// ---------- QUÍMICOS ----------
+function vQuimicos(el, C) {
+  const Q = K.consumoQuimicos(C.salidas, C.L, C.mods);
+  const cambios = C.salidas.filter(s => s.tipo === 'cambio').sort((a, b) => b.ts - a.ts);
+  // intervalo promedio entre cambios de cartuchos por módulo
+  const intervalo = (m) => { const t = C.salidas.filter(s => s.tipo === 'cambio' && s.modulo === m && /cartucho/i.test(s.nombre)).map(s => s.ts); if (t.length < 2) return null; return (t[t.length - 1] - t[0]) / 864e5 / (t.length - 1); };
+  el.innerHTML = `<div class="grid">
+    <div class="card c12"><h3>Consumo de químicos por m³ de permeado</h3><div class="hint">Kilos dosificados según el R-302 y gramos por m³ producido. El permeado se estima con el flujo del R-301 × horas de producción del día (24 h menos retrolavados). Lo dosificado a "Ambos" se reparte según la producción de cada módulo.</div>
+      <div class="scroll" style="max-height:none"><table class="tbl"><thead><tr><th>Químico</th><th class="r">Total kg</th>${C.mods.map(m => `<th class="r">${m} kg</th><th class="r">${m} g/m³</th>`).join('')}</tr></thead><tbody>
+      ${Q.filas.length ? Q.filas.map(f => `<tr><td><b>${esc(f.nombre)}</b></td><td class="r num">${nf(f.total, 1)}</td>${C.mods.map(m => `<td class="r num">${nf(f.kg[m], 1)}</td><td class="r num">${nf(f.gm3[m], 2)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${2 + C.mods.length * 2}" class="vacio">Sin dosificaciones registradas en el periodo</td></tr>`}
+      <tr><td class="sm">Permeado estimado</td><td></td>${C.mods.map(m => `<td class="r num sm" colspan="2">${nf(Q.m3[m], 0)} m³</td>`).join('')}</tr></tbody></table></div>
+      <p class="nota">Si un módulo consume bastante más químico por m³ que el otro con la misma calidad de alimentación, revisar la bomba dosificadora o la preparación del tanque. El stock y la proyección de compra están en Materiales e inventario.</p></div>
+    <div class="card c8"><h3>Dosificación por semana</h3><div class="hint">Kilos de cada químico por semana, según el módulo elegido arriba (incluye lo dosificado a ambos).</div><div class="leg" id="lQ"></div><div class="ch"><canvas id="gQ"></canvas></div></div>
+    <div class="card c4"><h3>Cambios de filtros</h3><div class="hint">${C.mods.map(m => { const i = intervalo(m); return `${m}: ${i ? 'cada ' + nf(i, 1) + ' días' : '—'}`; }).join(' · ')} (intervalo promedio entre cambios de cartuchos)</div>
+      <div style="max-height:330px;overflow:auto">${cambios.slice(0, 30).map(s => `<div class="al"><i class="dt" style="background:${COL[s.modulo] || '#AEB8C2'}"></i><div><b>${esc(s.modulo)} · ${esc(s.nombre)} × ${nf(s.cantidad, 0)}</b><span>${fdl(s.fecha)} · ΔP antes ${nf(s.dp, 2)} bar · ${esc(s.motivo || '—')}</span></div></div>`).join('') || '<div class="vacio">Sin cambios en el periodo</div>'}</div></div>
+  </div>`;
+  const sem = {}, nombres = [...new Set(C.salidas.filter(s => s.tipo === 'quimico').map(s => s.nombre))];
+  C.salidas.filter(s => s.tipo === 'quimico').forEach(s => { const d = new Date(s.ts); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = iso(d); (sem[k] ||= {}); sem[k][s.nombre] = (sem[k][s.nombre] || 0) + s.cantidad; });
+  const claves = Object.keys(sem).sort();
+  $('#lQ').innerHTML = nombres.map((n, i) => `<span><i style="background:${COL_INS[i % 5]}"></i>${esc(n)}</span>`).join('');
+  CH.push(new Chart(document.getElementById('gQ'), { type: 'bar', data: { labels: claves.map(fd), datasets: nombres.map((n, i) => ({ label: n, data: claves.map(k => sem[k][n] || 0), backgroundColor: COL_INS[i % 5], stack: 's' })) },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (t) => ` ${t.dataset.label}: ${nf(t.raw, 1)} kg` } } },
+      scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, grid, title: { display: true, text: 'kg' } } } } }));
+}
+
+// ---------- LECTURAS ----------
+const COLS = [
+  ['condA', 'Cond. alim.', 0, 'µS/cm'], ['condP', 'Cond. perm.', 0, 'µS/cm'], ['rechazo', 'Rechazo sales', 2, '%'], ['phA', 'pH alim.', 1, ''], ['phP', 'pH perm.', 1, ''],
+  ['durP', 'Dureza perm.', 1, 'ppm'], ['tA', 'T alim.', 1, '°C'], ['alP', 'P alim.', 1, 'bar'], ['peP', 'P perm.', 2, 'bar'], ['alQ', 'Q alim.', 1, 'm³/h'], ['peQ', 'Q perm.', 1, 'm³/h'],
+  ['rec', 'Recup.', 1, '%'], ['mmDP', 'ΔP multim.', 2, 'bar'], ['caDP', 'ΔP cartucho', 2, 'bar'], ['kN', 'Permeab. norm.', 3, 'm³/h·bar']
+];
+function vLecturas(el, C) {
+  const al = K.alertas(C.L, C.LIM), fuera = new Set(al.map(a => a.L.id + '|' + a.campo));
+  const filas = [...C.L].sort((a, b) => b.ts - a.ts);
+  el.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h3>Lecturas del R-301</h3><div class="hint">En rojo, los valores fuera de los límites del formato. Más recientes primero.</div></div>
+    <button class="btn pri" id="bX">Descargar Excel</button></div>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Fecha</th><th>Turno</th><th>Módulo</th>${COLS.map(c => `<th class="r">${c[1]}${c[3] ? `<br><span class="sm u">${c[3]}</span>` : ''}</th>`).join('')}<th>Estado</th><th>N.°</th></tr></thead><tbody>
+    ${filas.map(x => `<tr><td>${fdl(x.fecha)} ${esc(x.hora)}</td><td>${esc(x.turno)}</td><td><b style="color:${COL[x.modulo]}">${esc(x.modulo)}</b></td>${COLS.map(c => `<td class="r num ${fuera.has(x.id + '|' + c[0]) ? 'fx' : ''}">${nf(x[c[0]], c[2])}</td>`).join('')}<td><span class="st ${x.estado === 'aprobado' ? 'ok' : 'mut'}">${x.estado === 'aprobado' ? 'Aprobado' : 'Enviado'}</span></td><td class="sm">${esc(x.numero)}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
+  $('#bX').onclick = (e) => excel(e.target, filas, fuera);
+}
+
+async function excel(b, filas, fuera) {
+  b.disabled = true;
+  try {
+    if (!window.ExcelJS) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload = ok; s.onerror = () => no(new Error('No se pudo cargar la librería de Excel. Revise la conexión.')); document.head.appendChild(s); });
+    const wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet('Lecturas R-301', { views: [{ state: 'frozen', ySplit: 4 }] });
+    const cab = ['Fecha', 'Hora', 'Turno', 'Módulo', ...COLS.map(c => c[1] + (c[3] ? ` (${c[3]})` : '')), ...[1, 2, 3, 4, 5].map(i => `Cond. housing ${i} (µS/cm)`), 'Estado', 'N.°'];
+    ws.mergeCells(1, 1, 1, 8); ws.getCell('A1').value = 'Ósmosis inversa · lecturas del R-301'; ws.getCell('A1').font = { bold: true, size: 14 };
+    ws.getCell('A2').value = `Departamento de Mantenimiento · ${fdl(hoy)}`; ws.getCell('A2').font = { size: 10, color: { argb: 'FF6A7684' } };
+    const h = ws.getRow(4); h.values = cab; h.height = 32;
+    h.eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D2E40' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; });
+    filas.forEach(x => {
+      const r = ws.addRow([x.fecha, x.hora, x.turno, x.modulo, ...COLS.map(c => x[c[0]] == null ? null : Math.round(x[c[0]] * 10 ** c[2]) / 10 ** c[2]), ...x.hCond.map(v => v == null ? null : Math.round(v)), x.estado, x.numero]);
+      COLS.forEach((c, i) => { if (fuera.has(x.id + '|' + c[0])) { const cell = r.getCell(5 + i); cell.font = { bold: true, color: { argb: 'FFCC3D3D' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDECEC' } }; } });
+    });
+    ws.columns.forEach((c, i) => { c.width = i < 4 ? 11 : 13; });
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `Osmosis_R-301_${hoy}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { toast(e.message || 'No se pudo generar el Excel.', 'err'); }
+  finally { b.disabled = false; }
+}
+
+await cargar();
+render();
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && v !== ST.vista && VISTAS.some(x => x.id === v)) { ST.vista = v; render(); } });
+</script>
+</body>
+</html>

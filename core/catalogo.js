@@ -118,6 +118,19 @@ export const APPS = [
     ]
   },
   {
+    id: 'oi', nombre: 'Ósmosis inversa', sub: 'Calidad del agua, operación, membranas y químicos de OI-01 y OI-02',
+    grupo: 'op', estado: 'dev', fase: 'F5', color: '#7FD6E0', url: 'apps/oi/',
+    icon: 'M3 7h18M3 12h18M3 17h18M7 4v2M7 8v2M7 13v2M7 18v2M17 4v2M17 8v2M17 13v2M17 18v2',
+    modulos: [
+      { id: 'resumen', nombre: 'Resumen' },
+      { id: 'calidad', nombre: 'Calidad del agua' },
+      { id: 'operacion', nombre: 'Operación y filtros' },
+      { id: 'membranas', nombre: 'Membranas' },
+      { id: 'quimicos', nombre: 'Químicos' },
+      { id: 'lecturas', nombre: 'Lecturas' }
+    ]
+  },
+  {
     id: 'conf', nombre: 'Conformidades', sub: 'Trabajos realizados por proveedores',
     grupo: 'gest', estado: 'plan', fase: 'F6', color: '#8FE39A', url: null,
     icon: 'M9 3h6v3H9zM9 4.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5.5a1 1 0 0 0-1-1h-3M9 14l2 2 4-4',
