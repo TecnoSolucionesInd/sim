@@ -381,6 +381,15 @@ Ver **REDISENO.md** (archivo de continuación: qué está hecho, qué falta y c�
 común, Administración, Equipos, Plan, Informes, Formatos, Agua y Materiales. Hechos también Costos (falta verlo con datos reales y su PDF) y la plantilla. Congelamiento va por fases y se queda oscuro con el tema de la portada (`apps/cong/tema.css`): fases 1 (base) y 2 (gráficas) hechas; falta el detalle (fase 3).
 
 ## Bitácora
+- 2026-12-02: **Costos por año** (2025 y 2026). Selector Año en la cabecera (`?anio=2025`). 2026 sigue en `datos/cost/fuente` y
+  `estado/principal`; 2025 usa `fuente_2025` y `estado/a2025` (sin cambios de reglas: las cubre `datos/{app}/**`). Si el año no
+  tiene datos, el Admin entra directo a Cargar Excel Nisira con el catálogo vigente de 2026. Al clasificar otro año se leen las
+  órdenes y el estado de 2026 para aprender asignaciones (manuales y del archivo) y exclusiones (líneas excluidas o rechazadas en
+  la validación, ≥ 60 % de la misma descripción): se agregan marcadas como excluidas y recuperables. TC 2025 referencial por mes
+  (editable al cargar). Reglas CAPEX R2/R3 (congeladores 10 y 11, CMD ene–may) solo 2026; 2025 agrega el cierre del proyecto
+  Habilitación planta de hielo (subcentros PLANTA DE HIELO - INFRAESTRUCTURA / RED DE ENERGÍA todo el año; EQUIPO / RED DE AGUA y
+  observaciones del proyecto ene–mar). Subcentros de hielo y ósmosis se asignan al equipo general del área. Para revisar: compras
+  de agua o hielo. Corregido: montos del importador en S/ aunque la vista esté en US$; nota del mapa de calor.
 - 2026-12-01: Aplicativo nuevo **Ósmosis inversa** (`apps/oi/`, id `oi`, en construcción): análisis de los R-301 y R-302.
   Módulos: Resumen (estado por módulo, KPIs, lectura en texto, membranas frente a la referencia, fuera de rango),
   Calidad del agua, Operación y filtros, Membranas (housings), Químicos (g/m³ por módulo, cambios de filtros) y Lecturas

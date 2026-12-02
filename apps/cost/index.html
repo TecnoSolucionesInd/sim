@@ -151,7 +151,7 @@ body.pdfmode .toolbar{display:none}
 </head>
 <body>
 <aside id="side">
-  <div class="brand"><small>Departamento de Mantenimiento</small><b>Costos de Mantenimiento 2026</b><span>Planta Paita · Congelado</span></div>
+  <div class="brand"><small>Departamento de Mantenimiento</small><b id="anioTxt">Costos de Mantenimiento 2026</b><span>Planta Paita · Congelado</span></div>
   <nav id="nav"></nav>
   <div class="sidefoot">
     <button onclick="backupDownload()">Descargar respaldo (.json)</button>
@@ -165,6 +165,7 @@ body.pdfmode .toolbar{display:none}
     <button class="btn navbtn" id="navBtn" title="Mostrar u ocultar módulos" onclick="toggleNav()">☰</button>
     <div class="tt"><h1 id="ttl"></h1><div class="sub" id="sub"></div><div class="printhead" id="ph"></div></div>
     <div class="filters">
+      <label>Año<select id="fAnio"><option value="2025">2025</option><option value="2026">2026</option></select></label>
       <label>Desde<select id="fDesde"></select></label>
       <label>Hasta<select id="fHasta"></select></label>
       <label>Tipo<select id="fTipo"><option value="">Materiales y servicios</option><option value="OCO">Materiales (OCO)</option><option value="OSR">Servicios (OSR)</option></select></label>
@@ -194,7 +195,16 @@ body.pdfmode .toolbar{display:none}
 };
   const ADMIN = 'emiranda@santamonicafishing.com';
   const MODMAP = {"general": "general", "ratio": "ratio", "Congelado": "congelado", "Planta de hielo": "hielo", "Planta de ósmosis": "osmosis", "Calderos": "calderos", "Resto de planta": "resto", "equipos": "equipos", "asignar": "asignar", "catalogo": "catalogo", "capex": "capex"};
-  const LSKEY = 'smf_costos_mant_2026_v1';
+  // Año analizado: 2026 usa las colecciones originales (fuente, estado/principal); otros años, fuente_<año> y estado/a<año>
+  const ANIOS = [2025, 2026], REF = 2026;
+  const qa = +new URLSearchParams(location.search).get('anio');
+  const ANIO = ANIOS.includes(qa) ? qa : REF;
+  const FUENTE = ANIO === REF ? 'fuente' : 'fuente_' + ANIO, ESTADO = ANIO === REF ? 'principal' : 'a' + ANIO;
+  const LSKEY = 'smf_costos_mant_' + ANIO + '_v1';
+  window.__COSTOS_ANIO = ANIO; window.__COSTOS_FUENTE = FUENTE; window.__COSTOS_REF = REF;
+  document.getElementById('anioTxt').textContent = 'Costos de Mantenimiento ' + ANIO;
+  const selA = document.getElementById('fAnio'); selA.value = String(ANIO);
+  selA.onchange = () => { location.search = selA.value == REF ? '' : '?anio=' + selA.value; };
   firebase.initializeApp(CFG);
   const db = firebase.firestore();
   const base = db.collection('datos').doc('cost');
@@ -225,19 +235,29 @@ body.pdfmode .toolbar{display:none}
     // 1. Datos de órdenes
     try {
       boot.textContent = 'Cargando datos…';
-      const meta = await base.collection('fuente').doc('meta').get();
-      if (!meta.exists) {
+      const meta = await base.collection(FUENTE).doc('meta').get();
+      if (!meta.exists && ANIO !== REF) {
+        // Año sin datos todavía: solo el administrador puede cargar su Excel. Parte del catálogo de equipos vigente (2026).
+        if (rol !== 'admin') { pantalla('Sin datos de ' + ANIO, 'Aún no se han cargado las órdenes de ' + ANIO + ' en el SIM.', '<a href="./" style="display:inline-block;margin:0 8px 0 0;padding:11px 20px;border-radius:10px;border:1px solid rgba(255,255,255,.3);color:#fff;text-decoration:none">Ver ' + REF + '</a>'); return; }
+        const [mr, er] = await Promise.all([base.collection('fuente').doc('meta').get(), base.collection('estado').doc('principal').get()]);
+        const cat = mr.exists ? JSON.parse(mr.data().cat || '[]') : [];
+        let e0 = {}; try { e0 = er.exists && er.data().json ? JSON.parse(er.data().json) : {}; } catch (x) {}
+        const ce = e0.catEdit || {}, ids = new Set(cat.map(c => c.id));
+        const catRef = cat.map(c => Object.assign({}, c, ce[c.id] || {})).concat((e0.catNew || []).filter(c => !ids.has(c.id)).map(c => Object.assign({}, c, ce[c.id] || {})));
+        window.__COSTOS_DATA = { rows: [], cat: catRef };
+      } else if (!meta.exists) {
         pantalla('Sin datos cargados', 'Aún no se han cargado las órdenes de compra y servicio en el SIM.',
           esAdm ? '<a href="cargar.html" style="display:inline-block;margin:0 8px 0 0;padding:11px 20px;border-radius:10px;border:1px solid rgba(255,255,255,.3);color:#fff;text-decoration:none">Cargar datos</a>' : '');
         return;
-      }
+      } else {
       const m = meta.data();
-      const partes = await Promise.all(Array.from({ length: m.partes }, (_, i) => base.collection('fuente').doc('p' + i).get()));
+      const partes = await Promise.all(Array.from({ length: m.partes }, (_, i) => base.collection(FUENTE).doc('p' + i).get()));
       const rows = [];
       partes.forEach(p => { if (p.exists) rows.push.apply(rows, JSON.parse(p.data().json)); });
       window.__COSTOS_DATA = Object.assign({}, JSON.parse(m.extra || '{}'), { rows: rows, cat: JSON.parse(m.cat || '[]') });
+      }
       // 2. Estado compartido (asignaciones, dictámenes, catálogo, producción)
-      const est = await base.collection('estado').doc('principal').get();
+      const est = await base.collection('estado').doc(ESTADO).get();
       if (est.exists && est.data().json) localStorage.setItem(LSKEY, est.data().json);
     } catch (e) {
       console.error('[SIM] carga', e);
@@ -277,7 +297,7 @@ body.pdfmode .toolbar{display:none}
       clearTimeout(timer);
       timer = setTimeout(async () => {
         try {
-          await base.collection('estado').doc('principal').set({ json: JSON.stringify(ST), actualizado: firebase.firestore.FieldValue.serverTimestamp(), por: u.email });
+          await base.collection('estado').doc(ESTADO).set({ json: JSON.stringify(ST), actualizado: firebase.firestore.FieldValue.serverTimestamp(), por: u.email });
           marca('Cambios guardados en el SIM');
         } catch (e) { console.error('[SIM] guardar', e); marca('No se pudo guardar en el SIM', '#ff9b9b'); }
       }, 1200);
@@ -287,11 +307,12 @@ body.pdfmode .toolbar{display:none}
 </script>
 <script type="text/plain" id="costos-app">
 const DATA = window.__COSTOS_DATA;
+const ANIO = window.__COSTOS_ANIO || 2026, ANIO_REF = window.__COSTOS_REF || 2026;
 const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Set','Oct','Nov','Dic'];
 const AREAS=['Congelado','Planta de hielo','Planta de ósmosis','Calderos','Resto de planta','Sin asignar'];
 const ACOL={'Congelado':'#2a78d6','Calderos':'#eb6834','Planta de hielo':'#1baf7a','Planta de ósmosis':'#eda100','Resto de planta':'#e87ba4','Sin asignar':'#8A96A3'};
 const OCO='#256abf', OSR='#86b6ef';
-const LS='smf_costos_mant_2026_v1';
+const LS='smf_costos_mant_'+ANIO+'_v1';
 const MODS=[
  {id:'general',t:'Dashboard general',g:'Análisis OPEX',c:'#5D7086'},
  {id:'ratio',t:'S/ por TM producida',g:'Análisis OPEX',c:'#2BA6A0',sub:'Costo de mantenimiento por tonelada de producto terminado congelado'},
@@ -313,11 +334,13 @@ try{const s=localStorage.getItem(LS); if(s) ST=Object.assign(ST,JSON.parse(s));}
 let SAVE_OK=true;
 function save(){try{localStorage.setItem(LS,JSON.stringify(ST));SAVE_OK=true;}catch(e){SAVE_OK=false;}}
 const saveOk=()=>SAVE_OK;
-let CUR='general', SEL_EQ=null, charts={};
+let CUR=DATA.rows.length?'general':'importar', SEL_EQ=null, charts={};
 let ROWS=DATA.rows.concat(ST.imp||[]), RIDX={}; ROWS.forEach(r=>RIDX[r.i]=r);
 // ---------- moneda (importe en US$ en r.us; r.u es la unidad de medida): dólares por defecto. Base en soles (Nisira); órdenes en US$ usan su importe original,
 // el resto se convierte con el tipo de cambio venta promedio del mes. Catálogo y meta se guardan en soles.
-const TCV=[3.363,3.361,3.450,3.447,3.448,3.409,3.406,3.372,3.380,3.447,3.458,3.458];
+// 2026: tusfinanzas.pe. 2025: referencial (BCRP/SBS venta, promedio del mes; ene calculado con datos diarios) — se corrige al cargar el Excel.
+const TCV_ANIO={2025:[3.751,3.690,3.655,3.700,3.660,3.595,3.570,3.545,3.500,3.430,3.380,3.367],2026:[3.363,3.361,3.450,3.447,3.448,3.409,3.406,3.372,3.380,3.447,3.458,3.458]};
+const TCV=TCV_ANIO[ANIO]||TCV_ANIO[2026];
 const TCM=m=>{m=Math.min(Math.max(+m||1,1),12);return (ST.tc&&+ST.tc[m])?+ST.tc[m]:TCV[m-1];};
 const tcProm=()=>{const ms=[...new Set(ROWS.map(r=>r.m))];return ms.reduce((a,m)=>a+TCM(m),0)/(ms.length||1);};
 let TCP=tcProm();
@@ -351,7 +374,7 @@ let months=[];
 function rebuildRows(){
   ROWS=DATA.rows.concat(ST.imp||[]); RIDX={}; ROWS.forEach(r=>RIDX[r.i]=r); prepMon(ROWS); TCP=tcProm(); applyMon(MON);
   const d0=+fD.value||0, h0=+fH.value||0, hadMax=months.length&&h0===months[months.length-1];
-  months=[...new Set(ROWS.map(r=>r.m))].sort((a,b)=>a-b);
+  months=[...new Set(ROWS.map(r=>r.m))].sort((a,b)=>a-b); if(!months.length)months=[1];
   fD.innerHTML='';fH.innerHTML='';months.forEach(m=>{fD.add(new Option(MES[m-1],m));fH.add(new Option(MES[m-1],m));});
   fD.value=months.includes(d0)?d0:months[0]; fH.value=(!h0||hadMax||!months.includes(h0))?months[months.length-1]:h0;
 }
@@ -372,6 +395,7 @@ function facts(){
 }
 // ---------- utils
 const fmt=v=>CS+' '+Math.round(v).toLocaleString('es-PE');
+const fmtSol=v=>'S/ '+Math.round(v).toLocaleString('es-PE'), fmtkSol=v=>Math.abs(v)>=1e6?'S/ '+(v/1e6).toFixed(2)+' M':Math.abs(v)>=1e3?'S/ '+(v/1e3).toFixed(1)+' k':'S/ '+Math.round(v);
 const fmtk=v=>Math.abs(v)>=1e6?CS+' '+(v/1e6).toFixed(2)+' M':Math.abs(v)>=1e3?CS+' '+(v/1e3).toFixed(1)+' k':CS+' '+Math.round(v);
 const pct=v=>(isFinite(v)?(v*100).toFixed(1):'0.0')+'%';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -400,11 +424,11 @@ function buildNav(){
   n.querySelectorAll('a').forEach(a=>a.onclick=()=>{CUR=a.dataset.id;buildNav();render();window.scrollTo(0,0);});
 }
 function setTitle(t,s){document.getElementById('ttl').textContent=t.replace('S/',CS);document.getElementById('sub').textContent=s||'';
-  document.getElementById('ph').textContent=`Periodo: ${MES[fD.value-1]}–${MES[fH.value-1]} 2026 · ${fT.options[fT.selectedIndex].text} · ${MON==='USD'?'Dólares':'Soles'} sin IGV${tcNota()} · Elvis Miranda — Departamento de Mantenimiento`;}
+  document.getElementById('ph').textContent=`Periodo: ${MES[fD.value-1]}–${MES[fH.value-1]} ${ANIO} · ${fT.options[fT.selectedIndex].text} · ${MON==='USD'?'Dólares':'Soles'} sin IGV${tcNota()} · Elvis Miranda — Departamento de Mantenimiento`;}
 function render(){
   kill(); refreshCat();
   const m=MODS.find(x=>x.id===CUR);
-  const per=`${MES[fD.value-1]}–${MES[fH.value-1]} 2026 · ${monTxt()} sin IGV${tcNota()} · órdenes OCO/OSR Nisira`;
+  const per=`${MES[fD.value-1]}–${MES[fH.value-1]} ${ANIO} · ${monTxt()} sin IGV${tcNota()} · órdenes OCO/OSR Nisira`;
   setTitle(m.t,(m.sub?m.sub+' · ':'')+per);
   const v=document.getElementById('view');
   if(CUR==='general')vGeneral(v);
@@ -467,7 +491,7 @@ function heatTable(F,rowsKey,rowsList,colorOf){
   rowsList.forEach(k=>{let t=0;h+=`<tr><td style="text-align:left;white-space:nowrap"><span class="dot" style="background:${colorOf(k)}"></span>${esc(k)}</td>`;
     ms.forEach(mm=>{const v=(m[k]||{})[mm]||0;t+=v;const r=mx?v/mx:0;h+=`<td title="${esc(k)} · ${MES[mm-1]}: ${fmt(v)}" style="background:${v?lerp(Math.sqrt(r)):'#F3F5F7'};color:${Math.sqrt(r)>.55?'#fff':'#1B2733'}">${v?fmtk(v).replace(CS+' ',''):'–'}</td>`;});
     h+=`<td><b>${fmtk(t)}</b></td></tr>`;});
-  return h+'</table></div><div class="note">Intensidad del color proporcional al gasto mensual. Valores en ${monTxt()} (k = miles).</div>';
+  return h+`</table></div><div class="note">Intensidad del color proporcional al gasto mensual. Valores en ${monTxt()} (k = miles).</div>`;
 }
 function provTable(F,n=10){
   const p=sortE(sumBy(F,x=>x.r.p)).slice(0,n); const mx=p.length?p[0][1]:1; const tot=F.reduce((a,x)=>a+x.v,0);
@@ -767,7 +791,7 @@ const PF=[{k:'tm',l:'Producto terminado congelado',u:'TM',g:'Producción'},
  {k:'kC',l:'Medidor Planta de congelado',u:'kWh',g:'Energía'},{k:'kY',l:'Medidor Sala Yantai',u:'kWh',g:'Energía'},{k:'kH',l:'Medidor Planta de hielo',u:'kWh',g:'Energía'}];
 const P=(m,k)=>{const v=((ST.prod||{})[m]||{})[k];return v?+v:0;};
 const CAPH=()=>ST.caph?+ST.caph:150;
-const dim=m=>new Date(2026,m,0).getDate();
+const dim=m=>new Date(ANIO,m,0).getDate();
 const shPT=m=>{const c=P(m,'hcon'),v=P(m,'hven');return (c+v)>0?c/(c+v):1;};
 const CAPO=()=>ST.capo?+ST.capo:500;
 const aguaPT=m=>Math.max(P(m,'aC')-P(m,'aHM'),0)+P(m,'aH')*shPT(m);
@@ -998,9 +1022,14 @@ function nzCapex(x){
   const c=x.cc.toUpperCase(), t=(x.ds+' '+(x.ob||'')).toUpperCase(), p=x.p.toUpperCase();
   for(const [pat,name] of NZ_PROJ) if(pat.test(c)||pat.test(p+' '+t))return ['CAPEX','Alta','R1 · Centro de costo de proyecto',name];
   if(x.nv.startsWith('3'))return ['CAPEX','Media','R1 · Centro de costo de proyecto (nuevo)',x.cc];
+  if(ANIO===2025){const PH='Habilitación planta de hielo';
+    if(/^PLANTA DE HIELO - (INFRAESTRUCTURA|RED DE ENERGIA)$/.test(c))return ['CAPEX','Alta','R1 · Centro de costo del proyecto de planta de hielo',PH];
+    if(x.m<=3&&/^PLANTA DE HIELO - (EQUIPO|RED DE AGUA)$/.test(c))return ['CAPEX','Media','R1 · Centro de costo del proyecto de planta de hielo (cierre ene–mar 2025)',PH];
+    if(x.m<=3&&/VALORIZACI[OÓ]N PROYECTO|PRODUCTOR DE HIELO|HABILITACION DE CHAQUETAS|MONTAJE DE EQUIPOS DE SISTEMA ELECTRICO|CONEXION DE AGUA DE OSMOSIS A PLAN/.test(t))return ['CAPEX','Media','R7 · Observación de la orden indica el proyecto de planta de hielo (ene–mar 2025)',PH];
+    if(x.m<=3&&c==='PLANTA DE HIELO'&&x.t==='OSR'&&/INSTALACION|ALBAÑILERIA/.test(t))return ['CAPEX','Media','R7 · Instalación en planta de hielo durante el cierre del proyecto (ene–mar 2025)',PH];}
   if(t.includes('CUBETAS DE HIELO'))return ['CAPEX','Alta','R4 · Reposición masiva de activo — confirmado CAPEX','Reposición de cubetas de hielo (Dalian Bingshan)'];
-  if(/CONGELADOR(ES)? ?(N°)? ?10|BASES PARA ?CONGELADOR|LINE(A)? DE BAJA TENSION|EXTENSION INSTALACI|RECEPCION DE CONGELADOR/.test(t))return ['CAPEX','Alta','R3 · Descripción indica nueva capacidad (congeladores 10 y 11 / extensión de línea)','Instalación 2 congeladores de placas (10 y 11) + compresor a tornillo — CMD'];
-  if(p.includes('CMD FRIO')&&c==='COSTOS INDIRECTOS PRODUCCION'&&x.m<=5)return ['CAPEX','Media','R2 · Proveedor de montaje de congeladores cargado a Costos Indirectos (ene–may)','Instalación 2 congeladores de placas (10 y 11) + compresor a tornillo — CMD'];
+  if(ANIO===2026&&/CONGELADOR(ES)? ?(N°)? ?10|BASES PARA ?CONGELADOR|LINE(A)? DE BAJA TENSION|EXTENSION INSTALACI|RECEPCION DE CONGELADOR/.test(t))return ['CAPEX','Alta','R3 · Descripción indica nueva capacidad (congeladores 10 y 11 / extensión de línea)','Instalación 2 congeladores de placas (10 y 11) + compresor a tornillo — CMD'];
+  if(ANIO===2026&&p.includes('CMD FRIO')&&c==='COSTOS INDIRECTOS PRODUCCION'&&x.m<=5)return ['CAPEX','Media','R2 · Proveedor de montaje de congeladores cargado a Costos Indirectos (ene–may)','Instalación 2 congeladores de placas (10 y 11) + compresor a tornillo — CMD'];
   if(p.includes('CALDERON DOMINGUEZ')&&x.t==='OSR'&&/MONTAJE|INSTALACION/.test(t))return ['CAPEX','Alta','Proyecto de calderos de congelado — confirmado CAPEX','Proyecto calderos congelado (Calderón Domínguez)'];
   if(x.t==='OSR'&&/ALBAÑILERIA Y CONSTRUCCION/.test(t)&&x.s>=20000)return ['CAPEX','Media','R5 · Obra civil ≥ S/ 20,000',p.includes('JARED')?'Obra civil planta de ósmosis':p.includes('PUERTO AMERIC')?'Obra civil muelle congelado':'Obra civil mayor (por confirmar proyecto)'];
   if(x.t==='OSR'&&/MONTAJE|INSTALACION/.test(t)&&!/REPARAC|MANTENIM/.test(t)&&x.s>=10000)return ['CAPEX','Media','R6 · Servicio de montaje/instalación ≥ S/ 10,000 sin carácter de reparación','Montajes e instalaciones mayores (por confirmar proyecto)'];
@@ -1015,12 +1044,14 @@ const NZ_CCMAP={'CONGELADOR KVA 1':'KVA1','CONGELADOR KVA 2':'KVA2','CONGELADOR 
  'MUELLE - CONGELADO':'MUE','COCINA PT POTA':'COC','MAQUINARIAS PRODUCCION CONGELADO':'CONG','PLANTA DE OSMOSIS':'OSMG','MANTENIMIENTOS OSMOSIS':'OSMG','PRODUCCION OSMOSIS':'OSMG',
  'PLANTA DE HIELO':'HIEG','MANTENIMIENTO HIELO':'HIEG','PRODUCCION HIELO':'HIEG','TUNEL DE CONGELADO 01 ESTATICO 8.6 TN / 10 HORAS':'TUNE','COMPRESOR CAMARAYANTAIN°3':'CCY3'};
 const NZ_GEN=new Set(['HIEG','OSMG','CONG','MUE','COC']);
+// Subcentros de costo de un área (2025): el área es segura, se asigna al equipo general del área antes que lo aprendido
+const NZ_CCFIX={'PLANTA DE HIELO - EQUIPO':'HIEG','PLANTA DE HIELO - RED DE AGUA':'HIEG','PLANTA DE HIELO - INFRAESTRUCTURA':'HIEG','PLANTA DE HIELO - RED DE ENERGIA':'HIEG','PLANTA DE OSMOSIS - RED DE AGUA':'OSMG'};
 const NZ_RULES=[[/T[UÚ]NEL/,'TUNE'],[/MONTACARGA|APILADOR|STOCKA|HOPPECKE|BATERIA VOLTA|LLANTA S[OÓ]LIDA|DESTILADA P\/BATER|CARRIER/,'MONG'],
  [/GRAM|HCT ?6/,'CGRAM'],[/COMPRESOR YANTAI|YANTAI JKA|NJF ?2900/,'CYAN'],[/COPELAND/,'EVCG'],[/GORMAN|GROMAN/,'BGRG'],[/GRUPO ELECTR|CAT 3406|GADINIA/,'GEG'],
  [/CALDER|VAPOR|TRAMPA|ANCOTREAT|ANTICRUSTANTE|DESINCRUSTANTE|REFRACTARIO|QUEMADOR|HONEYWELL/,'CALG'],
- [/OSMOSIS|ÓSMOSIS|CARTUCHO|ZEOLITA|MEMBRANA|BISULFITO|POTASA|POTASIO HIDR|DUREZA|CONDUCTIMETRO|CLEAN PAC|DOSIFICADORA/,'OSMG'],
+ [/OSMOSIS|ÓSMOSIS|CARTUCHO|ZEOLITA|MEMBRANA|MENBRANA|DESALINI|BISULFITO|POTASA|POTASIO HIDR|DUREZA|CONDUCTIMETRO|CLEAN PAC|DOSIFICADORA/,'OSMG'],
  [/AGITADOR|PICADOR DE HIELO|PICADORA DE HIELO|CUBETA/,'HIEG'],
- [/FREON|R-22|AMONIACO|REFRIGERANTE|SUNISO|ARTIC|REFCOM|KLUBER SUMMIT|EXPANSION|TEX ?\d|EVRA|AKS|SVA|PRESOSTATO|CUARTO FR|ENFRIADOR DE ACEITE/,'REFG'],
+ [/FREON|R-22|AMONIACO|REFRIGERANTE|SUNISO|CLAVUS|ARTIC|REFCOM|KLUBER SUMMIT|EXPANSION|TEX ?\d|EVRA|AKS|SVA|PRESOSTATO|CUARTO FR|ENFRIADOR DE ACEITE/,'REFG'],
  [/PELADORA/,'PELG'],[/FILETE|VOLTEADOR|BONERS/,'LPG'],[/FAJA MODELO|FAJA VERDE|FAJA MODULAR|CADENA TRANSPORTADORA|SPROCKET|CORRUGADA/,'LPG'],
  [/TECLE/,'TEC'],[/INODORO|URINARIO|LAVATORIO|SS\.?HH|GRIFERIA/,'SSHH'],[/LUMINARIA|HIGH BAY|REFLECTOR|PANEL LED|FLUORESCENTE|FOCO|LAMPARA/,'ILU'],
  [/ALBAÑIL|UCRETE|SIKA|CEMENTO|PINTADO|PINTURA|ESMALTE|DURAPOX|DURAMASTIC|JET 70|BROCHA|RODILLO PARA PINTAR|GRAVA|MORTERO|CARPINTER|CONSTRUCCION|SIKADUR/,'INF'],
@@ -1031,9 +1062,38 @@ function nzLearned(){
   const out={};Object.entries(by).forEach(([d,c])=>{const e=Object.entries(c).sort((a,b)=>b[1]-a[1]);const tot=e.reduce((a,x)=>a+x[1],0);if(e[0][1]/tot>=0.6)out[d]=e[0][0].split('|');});
   return out;
 }
+// Lo aprendido de las decisiones ya tomadas: asignaciones a equipos (por descripción) y líneas excluidas por no ser mantenimiento.
+// Otro año: aprende también del año de referencia (se lee solo al clasificar).
+function nzExclLearned(rows,exc,rej,src){
+  rows=rows||ROWS; exc=exc||ST.exc||{}; rej=rej||DATA.rej||[]; src=src||'tu validación';
+  const n={},x={}; const k=d=>String(d||'').trim().toUpperCase();
+  rows.forEach(r=>{const d=k(r.ds);n[d]=(n[d]||0)+1;if(exc[r.i])x[d]=(x[d]||0)+1;});
+  rej.forEach(key=>{const d=k(String(key).split('|')[1]);n[d]=(n[d]||0)+1;x[d]=(x[d]||0)+1;});
+  const out={};Object.entries(x).forEach(([d,c])=>{if(d&&c/n[d]>=0.6)out[d]='Excluida antes en '+src+' (misma descripción)';});
+  return out;
+}
+let NZ_REF=null;
+async function nzCtx(){
+  const L=nzLearned(), X=nzExclLearned(); if(ANIO===ANIO_REF||!SIM_FUENTE())return {L,X};
+  if(!NZ_REF){
+    const b=firebase.firestore().collection('datos').doc('cost');
+    const meta=await b.collection('fuente').doc('meta').get(); const md=meta.exists?meta.data():{}; const n=md.partes||0;
+    const [ps,est]=await Promise.all([Promise.all(Array.from({length:n},(_,i)=>b.collection('fuente').doc('p'+i).get())),b.collection('estado').doc('principal').get()]);
+    const rows=[];ps.forEach(p=>{if(p.exists)rows.push(...JSON.parse(p.data().json));});
+    let e={};try{e=(est.exists&&est.data().json)?JSON.parse(est.data().json):{};}catch(err){}
+    let rej=[];try{rej=JSON.parse(md.extra||'{}').rej||[];}catch(err){}
+    const asg=e.asg||{};
+    // asignaciones manuales y, en las líneas no tocadas, la asignación del archivo
+    const by={};rows.forEach(r=>{const v=asg[r.i]!==undefined?asg[r.i]:(r.c==='CAPEX'?[]:r.eq);if(r.t!=='OCO'||!v||!v.length)return;const d=r.ds.trim().toUpperCase();const kk=v.join('|');by[d]=by[d]||{};by[d][kk]=(by[d][kk]||0)+1;});
+    const L0={};Object.entries(by).forEach(([d,c])=>{const en=Object.entries(c).sort((p,q)=>q[1]-p[1]);const tot=en.reduce((p,q)=>p+q[1],0);if(en[0][1]/tot>=0.6)L0[d]=en[0][0].split('|');});
+    NZ_REF={L:L0,X:nzExclLearned(rows,e.exc||{},rej,String(ANIO_REF))};
+  }
+  return {L:Object.assign({},NZ_REF.L,L),X:Object.assign({},NZ_REF.X,X)};
+}
 function nzAssign(x,L){
   const cc=x.cc;
   if(NZ_CCMAP[cc]&&!NZ_GEN.has(NZ_CCMAP[cc]))return [[NZ_CCMAP[cc]],'Centro de costo'];
+  if(NZ_CCFIX[cc])return [[NZ_CCFIX[cc]],'Centro de costo'];
   const l=x.t==='OCO'?L[x.ds.trim().toUpperCase()]:null; if(l)return [l,'Aprendido de tus asignaciones'];
   if(NZ_CCMAP[cc])return [[NZ_CCMAP[cc]],'Centro de costo'];
   const t=(x.ds+' '+(x.ob||'')).toUpperCase();
@@ -1060,8 +1120,8 @@ async function nzRead(file){
 }
 const NZ_REJ=new Set(DATA.rej||[]);
 const nzS0=r=>r.s0!==undefined?r.s0:r.s;
-function nzClassify(list,months,tcs){
-  const L=nzLearned(); const res={rows:[],excl:[],dup:0,other:0};
+function nzClassify(list,months,tcs,ctx){
+  ctx=ctx||{L:nzLearned(),X:nzExclLearned()}; const L=ctx.L, X=ctx.X||{}; const res={rows:[],excl:[],dup:0,other:0};
   const seen=new Set(ROWS.filter(r=>r.it).map(r=>r.d+'|'+r.it)); const bag={};
   ROWS.filter(r=>!r.it).forEach(r=>{const k=r.d+'|'+r.ds+'|'+(+r.q).toFixed(3)+'|'+r.cc+'|'+Math.round(nzS0(r));bag[k]=(bag[k]||0)+1;});
   let nid=Math.max(99999,...ROWS.map(r=>r.i))+1;
@@ -1074,20 +1134,22 @@ function nzClassify(list,months,tcs){
     x.r=nzRubro(x); x.sy=nzSistema(x); const [c,ce,cr,pj]=nzCapex(x); Object.assign(x,{c,ce,cr,pj});
     const CU=x.cc.toUpperCase(); const har=CU.includes('HARINA')&&!/AISLAMIENTO TERMICO PLANTA - HARINA|FENOMENO/.test(CU); const tr=x.ds.toUpperCase().includes('TRANSFORMADOR');
     let ex=''; if(har&&!tr)ex='Harina (fuera de alcance)'; if(NZ.EXC_CC.has(x.cc))ex='Centro de costo excluido en la validación'; if(NZ.EXC_PROV.test(x.p))ex='Proveedor excluido en la validación';
-    let rv=''; if(NZ.REV_CC.has(x.cc))rv='Centro de costo mixto: validar si es mantenimiento'; if(har&&tr)rv='Transformador en centro de costo de Harina';
+    let rv=''; if(NZ.REV_CC.has(x.cc))rv='Centro de costo mixto: validar si es mantenimiento'; if(/AGUA (DULCE|POTABLE)|HIELO MOLIDO|HIELO EN BLOQUE/.test(x.ds.toUpperCase()))rv='Compra de agua o hielo: validar si es mantenimiento'; if(har&&tr)rv='Transformador en centro de costo de Harina';
     if(ex){res.excl.push({...x,ex});return;}
     const [eq,o]=c==='OPEX'?nzAssign(x,L):[[],'—'];
     const ff=x.f; const fs=`${ff.getFullYear()}-${String(ff.getMonth()+1).padStart(2,'0')}-${String(ff.getDate()).padStart(2,'0')}`;
-    res.rows.push({i:nid++,d:x.d,t:x.t,f:fs,m:x.m,e:x.e,p:x.p,mo:x.mo,ds:x.ds,u:x.u,q:x.q,pu:+x.pu.toFixed(4),io:+x.io.toFixed(2),s:+x.s.toFixed(2),cc:x.cc,g:x.g,sg:x.sg,ob:x.ob,nv:x.nv,r:x.r,sy:x.sy,c,ce,cr,pj:pj||'',eq,o,it:x.it,rv});
+    const ax=X[x.ds.trim().toUpperCase()]||'';
+    res.rows.push({i:nid++,d:x.d,t:x.t,f:fs,m:x.m,e:x.e,p:x.p,mo:x.mo,ds:x.ds,u:x.u,q:x.q,pu:+x.pu.toFixed(4),io:+x.io.toFixed(2),s:+x.s.toFixed(2),cc:x.cc,g:x.g,sg:x.sg,ob:x.ob,nv:x.nv,r:x.r,sy:x.sy,c,ce,cr,pj:pj||'',eq,o,it:x.it,rv,...(ax?{ax}:{})});
   });
   return res;
 }
 let NZF=null, NZR=null;
 function vImport(v){
+  const fmt=fmtSol;
   const lastF=ROWS.reduce((a,r)=>r.f>a?r.f:a,'');
   const lotes={}; (SIM_FUENTE()?DATA.rows.filter(r=>r.lt):(ST.imp||[])).forEach(r=>{lotes[r.lt]=lotes[r.lt]||{n:0,s:0,ms:new Set()};lotes[r.lt].n++;lotes[r.lt].s+=nzS0(r);lotes[r.lt].ms.add(r.m);});
   v.innerHTML=`<div class="grid">
-   <div class="card c12"><h3>Cargar Excel de Nisira</h3><div class="hint">Reporte "Precios de Compras Histórico" (módulo Compras). Las líneas se clasifican con las mismas reglas del análisis y se agregan sin duplicar las ya cargadas. Último dato cargado: <b>${lastF.split('-').reverse().join('/')}</b>.</div>
+   <div class="card c12"><h3>Cargar Excel de Nisira</h3><div class="hint">Reporte "Precios de Compras Histórico" (módulo Compras). Las líneas se clasifican con las mismas reglas del análisis y se agregan sin duplicar las ya cargadas. ${lastF?`Último dato cargado: <b>${lastF.split('-').reverse().join('/')}</b>.`:`Aún no hay órdenes de <b>${ANIO}</b>: marca los meses de ${ANIO}, revisa el tipo de cambio y clasifica.${ANIO!==ANIO_REF?` Las asignaciones a equipos se aprenden de las que ya hiciste en ${ANIO_REF}.`:''}`}</div>
     <div class="toolbar"><label>Archivo .xlsx<input type="file" id="nzFile" accept=".xlsx"></label></div><div id="nzStep"></div></div>
    ${Object.keys(lotes).length?`<div class="card c12"><h3>${SIM_FUENTE()?'Cargas hechas desde el aplicativo':'Cargas hechas en este navegador'}</h3><div class="tw" style="max-height:none"><table class="num"><tr><th>Lote</th><th>Meses</th><th class="r">Líneas</th><th class="r">S/</th><th></th></tr>${Object.entries(lotes).map(([k,x])=>`<tr><td>${esc(k)}</td><td>${[...x.ms].sort((a,b)=>a-b).map(m=>MES[m-1]).join(', ')}</td><td class="r">${x.n}</td><td class="r">${fmt(x.s)}</td><td><button class="btn sm nzDel" data-l="${esc(k)}">Quitar lote</button></td></tr>`).join('')}</table></div><div class="note">${SIM_FUENTE()?"Las cargas se guardan en el SIM y las ven todos los usuarios.":"Las cargas se guardan en este navegador y en el respaldo (.json)."}</div></div>`:''}
   </div>`;
@@ -1101,7 +1163,7 @@ function vImport(v){
 }
 function nzStep1(lastF){
   const el=document.getElementById('nzStep'); const cnt={}; NZF.forEach(x=>{const k=x.y+'-'+x.m;cnt[k]=(cnt[k]||0)+1;});
-  const lm=+lastF.slice(5,7), ly=+lastF.slice(0,4);
+  const lm=lastF?+lastF.slice(5,7):1, ly=lastF?+lastF.slice(0,4):ANIO;
   const keys=Object.keys(cnt).sort((a,b)=>{const[ay,am]=a.split('-').map(Number),[by,bm]=b.split('-').map(Number);return ay-by||am-bm;});
   el.innerHTML=`<div class="toolbar" style="margin-top:8px"><div><div class="muted" style="font-size:11px;margin-bottom:4px">Meses a cargar (se sugieren desde el último mes cargado; lo ya cargado no se duplica)</div>
    ${keys.map(k=>{const[y,m]=k.split('-').map(Number);const on=y>ly||(y===ly&&m>=lm);return `<label style="flex-direction:row;display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-size:13px;color:var(--ink)"><input type="checkbox" class="nzM" value="${m}" data-y="${y}" ${on?'checked':''}>${MES[m-1]} ${y} <span class="muted">(${cnt[k]})</span></label>`;}).join('')}</div></div>
@@ -1109,18 +1171,20 @@ function nzStep1(lastF){
    <button class="btn pri" id="nzGo">Clasificar</button></div><div id="nzPrev"></div>`;
   const syncTC=()=>{const on=new Set([...document.querySelectorAll('.nzM:checked')].map(x=>x.value));document.querySelectorAll('.nzTC').forEach(i=>i.parentElement.style.display=on.has(i.dataset.m)?'':'none');};
   document.querySelectorAll('.nzM').forEach(x=>x.onchange=syncTC); syncTC();
-  document.getElementById('nzGo').onclick=()=>{
+  document.getElementById('nzGo').onclick=async()=>{
     const ms=[...document.querySelectorAll('.nzM:checked')].map(x=>+x.value); if(!ms.length)return alert('Marca al menos un mes.');
-    const ys=new Set([...document.querySelectorAll('.nzM:checked')].map(x=>+x.dataset.y)); if(ys.size>1||[...ys][0]!==2026)return alert('Este aplicativo analiza el año 2026. Marca solo meses de 2026.');
+    const ys=new Set([...document.querySelectorAll('.nzM:checked')].map(x=>+x.dataset.y)); if(ys.size>1||[...ys][0]!==ANIO)return alert(`Estás en el año ${ANIO}. Marca solo meses de ${ANIO} (cambia el año arriba para cargar otro).`);
     const tcs={}; document.querySelectorAll('.nzTC').forEach(x=>tcs[+x.dataset.m]=+x.value);
-    NZR=nzClassify(NZF.filter(x=>x.y===2026),ms,tcs); NZR.tcs=tcs; NZR.ms=ms; nzPreview();};
+    busy(true,'Clasificando…');let L;try{L=await nzCtx();}catch(err){busy(false);return alert('No se pudieron leer las asignaciones de '+ANIO_REF+' para aprender: '+(err.code||err.message));}
+    NZR=nzClassify(NZF.filter(x=>x.y===ANIO),ms,tcs,L); NZR.tcs=tcs; NZR.ms=ms; busy(false); nzPreview();};
 }
 function nzPreview(){
-  const R=NZR, rows=R.rows; const op=rows.filter(r=>r.c==='OPEX'), cx=rows.filter(r=>r.c==='CAPEX');
+  const fmt=fmtSol, fmtk=fmtkSol; // el Excel de Nisira está en soles
+  const R=NZR, rows=R.rows; const axL=rows.filter(r=>r.ax), vivas=rows.filter(r=>!r.ax); const op=vivas.filter(r=>r.c==='OPEX'), cx=vivas.filter(r=>r.c==='CAPEX');
   const sum=a=>a.reduce((s,r)=>s+r.s,0);
   const oldP=new Set(ROWS.map(r=>r.p)), oldCC=new Set(ROWS.map(r=>r.cc));
   const nP=sortE(sumBy(rows.filter(r=>!oldP.has(r.p)),r=>r.p,'s')), nCC=sortE(sumBy(rows.filter(r=>!oldCC.has(r.cc)),r=>r.cc,'s'));
-  const rv=rows.filter(r=>r.rv), sin=op.filter(r=>!r.eq.length);
+  const rv=vivas.filter(r=>r.rv), sin=op.filter(r=>!r.eq.length);
   const exS=sortE(sumBy(R.excl,r=>r.ex+' · '+r.cc,'s'));
   const tbl=(h,list)=>`<div class="tw" style="max-height:260px"><table class="num"><tr>${h.map((x,i)=>`<th class="${i?'r':''}">${x}</th>`).join('')}</tr>${list}</table></div>`;
   document.getElementById('nzPrev').innerHTML=`
@@ -1128,7 +1192,7 @@ function nzPreview(){
     ${kpi('Líneas a agregar',rows.length,fmtk(sum(rows)),'#1D2E40')}
     ${kpi('OPEX',fmtk(sum(op)),op.length+' líneas',OCO)}
     ${kpi('CAPEX',fmtk(sum(cx)),cx.length+' líneas','#7a5bbf')}
-    ${kpi('Excluidas',R.excl.length,fmtk(sum(R.excl))+' (harina, áreas y proveedores excluidos)','#8A96A3')}
+    ${kpi('Excluidas',R.excl.length+axL.length,fmtk(sum(R.excl)+sum(axL))+' (harina, áreas, proveedores'+(axL.length?' y lo ya excluido antes':'')+')','#8A96A3')}
     ${kpi('Ya cargadas',R.dup,'no se duplican','#5D7086')}
     ${kpi('Sin asignar',sin.length,fmtk(sum(sin))+' por asignar a equipo','#c98500')}
    </div>
@@ -1137,16 +1201,17 @@ function nzPreview(){
     <div class="card c6"><h3>Excluidas</h3>${tbl(['Motivo · centro de costo','S/'],exS.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${fmt(v)}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">Ninguna</td></tr>')}</div>
     <div class="card c6"><h3>Centros de costo nuevos</h3>${tbl(['Centro de costo','S/'],nCC.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${fmt(v)}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">Ninguno</td></tr>')}</div>
     <div class="card c6"><h3>Proveedores nuevos</h3>${tbl(['Proveedor','S/'],nP.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${fmt(v)}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">Ninguno</td></tr>')}</div>
+    ${axL.length?`<div class="card c12"><h3>Excluidas por decisiones anteriores</h3><div class="hint">Misma descripción que líneas que ya excluiste. Se agregan marcadas como excluidas: puedes recuperarlas en Asignación de costos (Origen = Excluida).</div>${tbl(['Descripción','Líneas','S/'],sortE(sumBy(axL,r=>r.ds.trim().toUpperCase(),'s')).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${axL.filter(r=>r.ds.trim().toUpperCase()===k).length}</td><td class="r">${fmt(v)}</td></tr>`).join(''))}</div>`:''}
     ${rv.length?`<div class="card c12"><h3>Para revisar</h3>${tbl(['Descripción · centro de costo','Motivo','S/'],rv.map(r=>`<tr><td>${esc(r.ds)} <span class="muted">· ${esc(r.cc)}</span></td><td class="r">${esc(r.rv)}</td><td class="r">${fmt(r.s)}</td></tr>`).join(''))}</div>`:''}
    </div>
    <div class="toolbar" style="margin-top:12px"><button class="btn pri" id="nzAdd">Agregar ${rows.length} líneas al aplicativo</button><span class="muted" style="font-size:12px">Luego puedes revisarlas en Asignación de costos (filtro Origen) y excluir las que no correspondan.</span></div>`;
   document.getElementById('nzAdd').onclick=async()=>{if(!rows.length)return alert('No hay líneas nuevas para agregar.');
     const now=new Date(); const lt=`${R.ms.map(m=>MES[m-1]).join('-')} · cargado ${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-    ST.tc=Object.assign(ST.tc||{},R.tcs);
+    ST.tc=Object.assign(ST.tc||{},R.tcs); ST.exc=ST.exc||{}; const axI=rows.filter(r=>r.ax).map(r=>r.i); axI.forEach(i=>ST.exc[i]=true);
     if(SIM_FUENTE()){
       DATA.rows=DATA.rows.concat(rows.map(r=>({...r,lt}))); save();
       busy(true,'Guardando en el SIM…');
-      try{await nzWriteFuente(`Importado desde el aplicativo · ${lt}`);}catch(err){busy(false);DATA.rows=DATA.rows.filter(r=>r.lt!==lt);alert('No se pudo guardar en el SIM: '+(err.code||err.message));return;}
+      try{await nzWriteFuente(`Importado desde el aplicativo · ${lt}`);}catch(err){busy(false);DATA.rows=DATA.rows.filter(r=>r.lt!==lt);axI.forEach(i=>delete ST.exc[i]);save();alert('No se pudo guardar en el SIM: '+(err.code||err.message));return;}
       busy(false);
     }else{
       ST.imp=(ST.imp||[]).concat(rows.map(r=>({...r,lt}))); save();
@@ -1159,7 +1224,7 @@ function nzPreview(){
 function SIM_FUENTE(){return !!(window.firebase&&window.__SIM_ROL);}
 async function nzWriteFuente(archivo){
   if(window.__SIM_ROL!=='admin')throw new Error('Solo el administrador puede cargar datos de Nisira.');
-  const MAX=700000, base=firebase.firestore().collection('datos').doc('cost').collection('fuente');
+  const MAX=700000, base=firebase.firestore().collection('datos').doc('cost').collection(window.__COSTOS_FUENTE||'fuente');
   const limpio=DATA.rows.map(r=>{const {s0,us,...x}=r;return Object.assign(x,{s:s0!==undefined?s0:r.s});});
   const partes=[];let act=[],tam=2;
   limpio.forEach(r=>{const t=JSON.stringify(r).length+1;if(tam+t>MAX&&act.length){partes.push(act);act=[];tam=2;}act.push(r);tam+=t;});
@@ -1190,12 +1255,12 @@ async function exportExcelSoles(){
   const sR=wb.addWorksheet('Resumen'), sQ=wb.addWorksheet('Producción y ratio'), sC=wb.addWorksheet('CAPEX'), sE=wb.addWorksheet('Equipos'), sP=wb.addWorksheet('Proveedores'),
         sB=wb.addWorksheet('Base'), sA=wb.addWorksheet('Asignación equipos'), sK=wb.addWorksheet('Catálogo equipos'), sT=wb.addWorksheet('TC y criterios');
   // TC
-  xTitle(sT,'A1','Tipo de cambio venta promedio mensual 2026');
+  xTitle(sT,'A1','Tipo de cambio venta promedio mensual '+ANIO);
   xHdr(sT,2,['Mes','US$ → S/','€ → S/']);
   TCV.map((_,i)=>TCM(i+1)).forEach((v,i)=>{xCell(sT,3+i,1,i+1);xCell(sT,3+i,2,v,{blue:true,nf:'0.000'});xCell(sT,3+i,3,F_(`B${3+i}*$B$16`,v*1.16),{nf:'0.000'});});
   xCell(sT,16,1,'EUR/USD aprox.');xCell(sT,16,2,1.16,{blue:true});
-  xNote(sT,'A17','Fuente US$: promedios mensuales referenciales (tusfinanzas.pe/tipo-cambio/2026). EUR: aproximación (19 líneas Marel).');
-  xCell(sT,19,1,'Alcance',{b:true});xCell(sT,19,2,`Órdenes OCO/OSR de Mantenimiento de planta congelado descargadas de Nisira (${MES[months[0]-1].toLowerCase()}–${MES[months[months.length-1]-1].toLowerCase()} 2026), sin IGV. Líneas excluidas manualmente figuran en Base con Clasificación "Excluida".`+' Excluido: flota, vehículos, áreas ajenas, Harina, Corporación Montesión (cerco Colán) y Transportes Julia. Esta exportación incluye las asignaciones a equipos, la clasificación OPEX/CAPEX y los cambios del catálogo hechos en el aplicativo.',{wrap:true});
+  xNote(sT,'A17',ANIO===2026?'Fuente US$: promedios mensuales referenciales (tusfinanzas.pe/tipo-cambio/2026). EUR: aproximación (19 líneas Marel).':'Fuente US$: promedios mensuales de venta ingresados al cargar el Excel (referencia BCRP/SBS). EUR: aproximación.');
+  xCell(sT,19,1,'Alcance',{b:true});xCell(sT,19,2,`Órdenes OCO/OSR de Mantenimiento de planta congelado descargadas de Nisira (${MES[months[0]-1].toLowerCase()}–${MES[months[months.length-1]-1].toLowerCase()} ${ANIO}), sin IGV. Líneas excluidas manualmente figuran en Base con Clasificación "Excluida".`+' Excluido: flota, vehículos, áreas ajenas, Harina, Corporación Montesión (cerco Colán) y Transportes Julia. Esta exportación incluye las asignaciones a equipos, la clasificación OPEX/CAPEX y los cambios del catálogo hechos en el aplicativo.',{wrap:true});
   sT.getColumn(1).width=22;sT.getColumn(2).width=100;sT.getColumn(3).width=10;
   // Base
   const cols=['Documento','Tipo','Fecha','Mes','Estado','Proveedor','Moneda','Descripción','U.M.','Cantidad','P.U. sin IGV (moneda orig.)','Importe moneda orig.','TC','Importe S/','Centro de costo','Grupo','Subgrupo','Observación','Nivel','Rubro','Sistema / equipo','Equipo asignado','Clasificación','Certeza','Criterio','Proyecto CAPEX','Área','N° equipos (reparto)','Origen asignación','Dictamen CAPEX','Comentario'];
@@ -1225,7 +1290,7 @@ async function exportExcelSoles(){
   const A=c=>`'Asignación equipos'!$${c}$2:$${c}$${alast}`;
   const sum=(arr,f)=>arr.filter(f).reduce((a,x)=>a+x.v,0);
   // Resumen
-  xTitle(sR,'A1','Costos de Mantenimiento 2026 — OPEX y CAPEX',14);
+  xTitle(sR,'A1',`Costos de Mantenimiento ${ANIO} — OPEX y CAPEX`,14);
   xNote(sR,'A2','Soles sin IGV, montos de orden (OC/OS) Nisira. Generado desde el aplicativo con las asignaciones y clasificaciones vigentes.');
   const baseVals=rows.map(r=>({c:clsOf(r),t:r.t,m:r.m,e:r.e,v:r.s,ru:r.r,p:r.p,pj:r.pj}));
   function tbl(ws,r0,title,label,keys,mkF,mkV,cols2){
@@ -1289,8 +1354,8 @@ async function exportExcelSoles(){
     areaCols.forEach((a,j)=>{const f=a==='Planta de hielo'?sh:a==='Planta de ósmosis'?so:1;const av=sum(asgRows,x=>x.a===a&&x.m===m)*f;
       xCell(sQ,R,22+j,F_(`IF(N($C${R})>0,SUMIFS(${A('I')},${A('H')},"${a}",${A('E')},$B${R})${a==='Planta de hielo'?`*$J${R}`:a==='Planta de ósmosis'?`*$Q${R}`:''}/$C${R},"")`,tm?av/tm:''),{nf:'#,##0.00'});});
     const cD=22+areaCols.length; const dd=P(m,'hdias'); xCell(sQ,R,cD,dd||null,{nf:'#,##0',blue:true});
-    xCell(sQ,R,cD+1,F_(`IF(N(G${R})>0,G${R}/($C$3*IF(N(${C[cD]}${R})>0,${C[cD]}${R},DAY(DATE(2026,B${R}+1,0)))),"")`,P(m,'hie')?P(m,'hie')/(CAPH()*(dd||dim(m))):''),{nf:'0.0%'});
-    xCell(sQ,R,cD+2,F_(`IF(N(K${R})>0,K${R}/($C$4*DAY(DATE(2026,B${R}+1,0))),"")`,P(m,'aOs')?P(m,'aOs')/(CAPO()*dim(m)):''),{nf:'0.0%'});
+    xCell(sQ,R,cD+1,F_(`IF(N(G${R})>0,G${R}/($C$3*IF(N(${C[cD]}${R})>0,${C[cD]}${R},DAY(DATE(${ANIO},B${R}+1,0)))),"")`,P(m,'hie')?P(m,'hie')/(CAPH()*(dd||dim(m))):''),{nf:'0.0%'});
+    xCell(sQ,R,cD+2,F_(`IF(N(K${R})>0,K${R}/($C$4*DAY(DATE(${ANIO},B${R}+1,0))),"")`,P(m,'aOs')?P(m,'aOs')/(CAPO()*dim(m)):''),{nf:'0.0%'});
     const e0=cD+3; inp(e0,'kC');inp(e0+1,'kY');inp(e0+2,'kH');
     xCell(sQ,R,e0+3,F_(`N(${C[e0]}${R})+N(${C[e0+1]}${R})`,P(m,'kC')+P(m,'kY')),{nf:'#,##0'});
     xCell(sQ,R,e0+4,F_(`IF(N(${C[e0+2]}${R})>0,N(${C[e0+2]}${R})-N(${C[e0+1]}${R}),0)`,P(m,'kH')?P(m,'kH')-P(m,'kY'):0),{nf:'#,##0'});
@@ -1362,7 +1427,7 @@ async function exportExcelSoles(){
   [sR,sC,sE,sP].forEach(ws=>ws.views=[{showGridLines:true}]);
   const buf=await wb.xlsx.writeBuffer();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-  a.download=`Costos_Mantenimiento_2026_${new Date().toISOString().slice(0,10)}.xlsx`;a.click();
+  a.download=`Costos_Mantenimiento_${ANIO}_${new Date().toISOString().slice(0,10)}.xlsx`;a.click();
   }catch(e){alert('No se pudo generar el Excel: '+e.message);}
   busy(false);
 }
@@ -1400,12 +1465,12 @@ async function exportPDF(){
       if(nxt.length&&Math.min(...nxt)-2<cut)start=cut;
     }
     const {jsPDF}=window.jspdf; const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
-    const m=MODS.find(x=>x.id===CUR); const per=`${MES[fD.value-1]}–${MES[fH.value-1]} 2026 · ${fT.options[fT.selectedIndex].text} · ${monTxt()} sin IGV${tcNota()}`;
+    const m=MODS.find(x=>x.id===CUR); const per=`${MES[fD.value-1]}–${MES[fH.value-1]} ${ANIO} · ${fT.options[fT.selectedIndex].text} · ${monTxt()} sin IGV${tcNota()}`;
     slices.forEach(([a,b],i)=>{
       if(i)pdf.addPage();
       pdf.setFillColor(205,213,222);pdf.rect(0,0,PW,PH,'F');
       pdf.setFillColor(29,46,64);pdf.rect(0,0,PW,HD,'F');pdf.setFillColor(43,166,160);pdf.rect(0,HD,PW,0.8,'F');
-      pdf.setTextColor(255,255,255);pdf.setFont('helvetica','bold');pdf.setFontSize(13);pdf.text('Costos de Mantenimiento 2026 · '+m.t.replace('S/',CS),M,9.5);
+      pdf.setTextColor(255,255,255);pdf.setFont('helvetica','bold');pdf.setFontSize(13);pdf.text('Costos de Mantenimiento '+ANIO+' · '+m.t.replace('S/',CS),M,9.5);
       pdf.setFont('helvetica','normal');pdf.setFontSize(8.5);pdf.setTextColor(201,212,223);pdf.text(per,PW-M,9.5,{align:'right'});
       const h=Math.round((b-a)*SC); const pc=document.createElement('canvas');pc.width=canvas.width;pc.height=h;
       pc.getContext('2d').drawImage(canvas,0,Math.round(a*SC),canvas.width,h,0,0,canvas.width,h);
@@ -1413,7 +1478,7 @@ async function exportPDF(){
       pdf.setFontSize(8);pdf.setTextColor(70,83,95);pdf.text('Elvis Miranda — Departamento de Mantenimiento',M,PH-4);
       pdf.text(`Página ${i+1} de ${slices.length}`,PW-M,PH-4,{align:'right'});
     });
-    pdf.save(`Costos_Mantenimiento_${m.t.replace('S/',CS).replace(/[^\wáéíóúñ ]/gi,'').replace(/ +/g,'_')}_${MES[fD.value-1]}-${MES[fH.value-1]}_2026.pdf`);
+    pdf.save(`Costos_Mantenimiento_${m.t.replace('S/',CS).replace(/[^\wáéíóúñ ]/gi,'').replace(/ +/g,'_')}_${MES[fD.value-1]}-${MES[fH.value-1]}_${ANIO}.pdf`);
   }catch(e){alert('No se pudo generar el PDF: '+e.message);}
   PDFMODE=false; document.body.classList.remove('pdfmode'); Chart.defaults.animation=anim; render(); busy(false);
 }
