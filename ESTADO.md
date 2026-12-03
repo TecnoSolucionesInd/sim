@@ -381,6 +381,10 @@ Ver **REDISENO.md** (archivo de continuación: qué está hecho, qué falta y c�
 común, Administración, Equipos, Plan, Informes, Formatos, Agua y Materiales. Hechos también Costos (falta verlo con datos reales y su PDF) y la plantilla. Congelamiento va por fases y se queda oscuro con el tema de la portada (`apps/cong/tema.css`): fases 1 (base) y 2 (gráficas) hechas; falta el detalle (fase 3).
 
 ## Bitácora
+- 2026-12-03: Registro de formatos — **Anular registro** (solo Admin del aplicativo, en cualquier estado, con motivo obligatorio).
+  Conserva número y contenido, marca de agua ANULADO, pestaña Anulados e historial. Ósmosis inversa, Agua de planta, Materiales e
+  inventario y los pendientes del llenado ignoran los anulados; un R-303 anulado sale de la vista pública. Regla nueva en
+  `datos/fmt/registros/{id}` (publicar `firestore.rules` en la consola).
 - 2026-12-02: **Costos por año** (2025 y 2026). Selector Año en la cabecera (`?anio=2025`). 2026 sigue en `datos/cost/fuente` y
   `estado/principal`; 2025 usa `fuente_2025` y `estado/a2025` (sin cambios de reglas: las cubre `datos/{app}/**`). Si el año no
   tiene datos, el Admin entra directo a Cargar Excel Nisira con el catálogo vigente de 2026. Al clasificar otro año se leen las

@@ -352,7 +352,7 @@ async function cargar() {
   ST.err = '';
   try {
     const R = collection(db, 'datos', 'fmt', 'registros');
-    ST.regs = (await getDocs(query(R, where('codigo', '==', 'R-303')))).docs.map(d => ({ id: d.id, ...d.data() }));
+    ST.regs = (await getDocs(query(R, where('codigo', '==', 'R-303')))).docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.estado !== 'anulado');
     const g = await getDoc(doc(db, 'datos', 'fmt', 'config', 'general')).catch(() => null);
     const t = g && g.exists() ? g.data().turnos : null;
     ST.turnos = turnosDe(t);

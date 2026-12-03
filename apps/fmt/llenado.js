@@ -190,7 +190,7 @@ async function cargarDatos() {
     D.pendientesAbiertos().catch(() => []),
     D.misObservados(uidU()).catch(() => [])
   ]);
-  DATA = { registros, pendientes, observados, sinConexion: registros === null };
+  DATA = { registros: registros && registros.filter(r => r.estado !== 'anulado'), pendientes, observados, sinConexion: registros === null };
 }
 
 // =====================================================================

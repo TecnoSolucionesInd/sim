@@ -23,7 +23,7 @@ const CSS = `
 .rg-c{position:relative;overflow:hidden;padding-left:22px}
 .rg-c::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--ec,#9AA7B2);transition:top .25s var(--ease),bottom .25s var(--ease),width .2s}
 .rg-c:hover::before{top:0;bottom:0;width:4px}
-.rg-c[data-est=enviado]{--ec:#D69A1C}.rg-c[data-est=observado]{--ec:#D65050}.rg-c[data-est=aprobado]{--ec:#0B9A8B}.rg-c[data-est=borrador]{--ec:#9AA7B2}
+.rg-c[data-est=enviado]{--ec:#D69A1C}.rg-c[data-est=observado]{--ec:#D65050}.rg-c[data-est=aprobado]{--ec:#0B9A8B}.rg-c[data-est=borrador]{--ec:#9AA7B2}.rg-c[data-est=anulado]{--ec:#B8C2CA;opacity:.72}.rg-c[data-est=anulado] b{text-decoration:line-through}
 .rg-tabs button{transition:background .2s,color .2s,border-color .2s,transform .2s}
 .rg-tabs button:not(.on):hover{transform:translateY(-1px);border-color:rgba(15,27,36,.3)}
 .rg-c .r1{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -56,7 +56,8 @@ const CSS = `
 const EST = {
   enviado:   { label: 'Por revisar', bg: 'rgba(245,185,74,.16)', fg: '#8A5C05' },
   observado: { label: 'Observado',   bg: 'rgba(255,143,143,.14)', fg: '#C23B3B' },
-  aprobado:  { label: 'Aprobado',    bg: 'rgba(111,227,207,.16)', fg: '#0B8C80' }
+  aprobado:  { label: 'Aprobado',    bg: 'rgba(111,227,207,.16)', fg: '#0B8C80' },
+  anulado:   { label: 'Anulado',     bg: 'rgba(15,27,36,.07)',    fg: '#5B6B78' }
 };
 const pill = (e) => { const x = EST[e] || { label: e, bg: 'rgba(15,27,36,.068)', fg: '#3A4955' }; return `<span class="pill" style="background:${x.bg};color:${x.fg}">${x.label}</span>`; };
 
@@ -67,6 +68,7 @@ let DET = null;
 let abrioURL = false;
 
 const revisor = () => A.ctx.esAdmin || ['admin', 'supervisor'].includes(A.ctx.rol);
+const adminFmt = () => A.ctx.esAdmin || A.ctx.rol === 'admin';
 const uidU = () => A.ctx.user.uid;
 const nombreU = () => A.ctx.perfil?.nombre || A.ctx.user.email;
 
@@ -125,7 +127,7 @@ function pintarLista() {
       <div><div class="eyebrow rise">Registro de formatos</div><h1 class="h-display rise d1">Registros</h1></div>
       <div class="acc rise d2"><button class="btn" id="rgX">${IC.xls}Excel</button></div>
     </div>
-    <div class="rg-tabs rise d2" role="tablist">${[['enviado', 'Por revisar'], ['observado', 'Observados'], ['aprobado', 'Aprobados'], ['todos', 'Todos']].map(([k, l]) => `<button role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-selected="${S.tab === k}">${l}</button>`).join('')}</div>
+    <div class="rg-tabs rise d2" role="tablist">${[['enviado', 'Por revisar'], ['observado', 'Observados'], ['aprobado', 'Aprobados'], ['anulado', 'Anulados'], ['todos', 'Todos']].map(([k, l]) => `<button role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-selected="${S.tab === k}">${l}</button>`).join('')}</div>
     <div class="rg-f rise d3">
       ${S.tab === 'enviado' ? '' : `<label class="sr" for="rgM">Mes</label><input class="field" type="month" id="rgM" value="${S.mes}" style="width:auto">`}
       <label class="sr" for="rgF">Formato</label><select class="field" id="rgF" style="width:auto;max-width:240px"><option value="">Todos los formatos</option>${cods.map(c => `<option ${c === S.formato ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
@@ -189,7 +191,7 @@ const urlRegistro = (id) => `${location.origin}${location.pathname}?r=${encodeUR
 
 function hojaDe(det) {
   const { r, def } = det;
-  const marca = r.estado === 'observado' ? 'OBSERVADO' : r.estado === 'enviado' ? 'POR REVISAR' : '';
+  const marca = r.estado === 'anulado' ? 'ANULADO' : r.estado === 'observado' ? 'OBSERVADO' : r.estado === 'enviado' ? 'POR REVISAR' : '';
   return renderHoja({ cfg: { ...A.cfg, prefijo: det.prefijo }, codigo: r.codigo, def, version: r.version, revision: r.revision, fecha: r.fechaRev, marca, reg: { ...r, fotos: det.fotos || {} }, qr: det.qr });
 }
 
@@ -207,11 +209,13 @@ function pintarDetalle() {
         <button class="btn" id="dPr">${IC.print}Imprimir / PDF</button>
         ${revisor() && r.estado === 'enviado' ? `<button class="btn btn-danger" id="dObs">Observar</button>` : ''}
         ${puedeAprobar ? `<button class="btn btn-primary" id="dApr">${IC.check}Aprobar</button>` : ''}
+        ${adminFmt() && r.estado !== 'anulado' ? `<button class="btn" id="dAnu">Anular</button>` : ''}
       </div>
     </div>
     ${revisor() && r.estado === 'enviado' && !puedeAprobar ? '<div class="alert warn" style="margin-bottom:16px">Un registro propio debe aprobarlo otro supervisor.</div>' : ''}
     <div class="rg-d">
       <div>
+        ${r.estado === 'anulado' && r.anulacion ? `<div class="alert warn" style="margin-bottom:14px"><b>Registro anulado:</b> ${esc(r.anulacion.motivo)}<div style="font-size:12.5px;opacity:.8;margin-top:4px">${esc(r.anulacion.usuario)} · ${esc(new Date(r.anulacion.fechaHora).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' }))}<br>No se considera en análisis ni en inventario.</div></div>` : ''}
         ${r.estado === 'observado' && r.observacion ? `<div class="alert err" style="margin-bottom:14px"><b>Observación:</b> ${esc(r.observacion.comentario)}<div style="font-size:12.5px;opacity:.8;margin-top:4px">${esc(r.observacion.usuario)}</div></div>` : ''}
         <div class="panel"><h3>Datos del registro</h3><div class="kv">
           <span>Formato</span><div class="mono" style="font-size:13px">${esc(det_codigo())} · Rev. ${revTxt(r.revision)}</div>
@@ -238,6 +242,7 @@ function pintarDetalle() {
   };
   if ($('#dApr')) $('#dApr').onclick = () => aprobar(fir);
   if ($('#dObs')) $('#dObs').onclick = observar;
+  if ($('#dAnu')) $('#dAnu').onclick = anular;
   MAIN.querySelectorAll('[data-rel]').forEach(a => a.onclick = (e) => { e.preventDefault(); abrirDetalle(a.dataset.rel); });
 }
 const det_codigo = () => `${DET.prefijo}/${DET.r.codigo}`;
@@ -289,6 +294,29 @@ function observar() {
       Object.assign(DET.r, await D.observarRegistro(DET.r, { nombre: nombreU(), comentario }));
       m.cerrar(); toast('Registro observado.'); pintarDetalle();
     } catch (er) { m.err('No se pudo observar: ' + (er.code || er.message)); b.disabled = false; b.textContent = 'Observar'; }
+  };
+}
+
+function anular() {
+  const r = DET.r;
+  const m = modal({
+    titulo: 'Anular registro', ancho: 540,
+    cuerpo: `<p class="muted" style="margin:0 0 14px;line-height:1.6"><b>${esc(r.numero || r.codigo)}</b> quedará sin efecto: conserva su número y su contenido, se marca ANULADO y deja de contarse en los análisis (Ósmosis, Agua, Materiales e inventario). No se puede deshacer.</p>
+      <label class="label" for="nMot">Motivo</label>
+      <textarea class="field" id="nMot" rows="3" style="height:auto;padding:12px 16px;line-height:1.5" placeholder="Registro de ejemplo usado en la capacitación de técnicos nuevos."></textarea>`,
+    pie: '<button type="button" class="btn" data-x>Cancelar</button><button type="submit" class="btn btn-danger" id="nOk">Anular</button>'
+  });
+  setTimeout(() => m.$('#nMot').focus(), 50);
+  m.form.onsubmit = async (e) => {
+    e.preventDefault();
+    const motivo = m.$('#nMot').value.trim();
+    if (!motivo) return m.err('Escriba el motivo de la anulación.');
+    const b = m.$('#nOk'); b.disabled = true; b.textContent = 'Anulando…';
+    try {
+      Object.assign(DET.r, await D.anularRegistro(DET.r, { nombre: nombreU(), motivo }));
+      LISTA = LISTA.filter(x => x.id !== DET.r.id || S.tab !== 'enviado');
+      m.cerrar(); toast(`${DET.r.numero || 'Registro'} anulado.`); pintarDetalle();
+    } catch (er) { m.err(er.code === 'permission-denied' ? 'Sin permiso: publique las reglas de Firestore actualizadas (permiten anular registros al Admin).' : 'No se pudo anular: ' + (er.code || er.message)); b.disabled = false; b.textContent = 'Anular'; }
   };
 }
 

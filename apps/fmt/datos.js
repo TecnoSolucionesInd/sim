@@ -226,6 +226,15 @@ export async function observarRegistro(reg, { nombre, comentario }) {
   return { ...cambios, historial: [...(reg.historial || []), { estado: 'observado', usuario: nombre, fechaHora: ahora, comentario }] };
 }
 
+// Anular: el registro queda sin efecto (no cuenta en análisis ni inventario) pero conserva su número y su contenido.
+export async function anularRegistro(reg, { nombre, motivo }) {
+  const ahora = new Date().toISOString();
+  const cambios = { estado: 'anulado', estadoPrevio: reg.estado || null, anulacion: { motivo, usuario: nombre, fechaHora: ahora } };
+  await updateDoc(refRegistro(reg.id), { ...cambios, historial: arrayUnion({ estado: 'anulado', usuario: nombre, fechaHora: ahora, comentario: motivo }) });
+  if (reg.codigo === 'R-303') await deleteDoc(doc(db, 'publico', 'agua', 'muestras', reg.id)).catch(() => {});
+  return { ...cambios, historial: [...(reg.historial || []), { estado: 'anulado', usuario: nombre, fechaHora: ahora, comentario: motivo }] };
+}
+
 // Revisión de una plantilla con la que se llenó un registro (con memoria)
 const cacheRev = new Map();
 export async function defDeRevision(plantillaId, version, revision) {

@@ -180,7 +180,8 @@ async function cargar() {
       getDocs(query(R, where('codigo', '==', 'R-301'))),
       getDocs(query(collection(db, 'datos', 'fmt', 'plantillas'), where('codigo', '==', 'R-301')))
     ]);
-    ST.regs302 = lista(a); ST.regs301 = lista(b); ST.pl301 = lista(p);
+    const vig = (s) => lista(s).filter(r => r.estado !== 'anulado'); // los anulados no descuentan stock
+    ST.regs302 = vig(a); ST.regs301 = vig(b); ST.pl301 = lista(p);
   } catch (e) {
     ST.regs302 = []; ST.regs301 = []; ST.pl301 = [];
     ST.errFmt = e.code === 'permission-denied'

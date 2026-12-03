@@ -173,7 +173,8 @@ async function cargar() {
       getDocs(query(R, where('codigo', '==', 'R-302'))),
       getDocs(query(collection(db, 'datos', 'fmt', 'plantillas'), where('codigo', '==', 'R-301')))
     ]);
-    ST.regs301 = lista(a); ST.regs302 = lista(b); ST.pl301 = lista(p); ST.err = '';
+    const vig = (s) => lista(s).filter(r => r.estado !== 'anulado'); // los anulados no cuentan
+    ST.regs301 = vig(a); ST.regs302 = vig(b); ST.pl301 = lista(p); ST.err = '';
   } catch (e) {
     ST.err = e.code === 'permission-denied'
       ? 'No se pudieron leer los registros de formatos: publique las reglas de Firestore actualizadas (permiten a este aplicativo leer los R-301 y R-302).'

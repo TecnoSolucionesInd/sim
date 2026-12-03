@@ -494,7 +494,7 @@ async function relacionados(e, m) {
   try {
     const s = await getDocs(query(collection(db, 'datos', 'fmt', 'registros'), where('equipos', 'array-contains', e.codigo)));
     const regs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.enviado || '').localeCompare(String(a.enviado || ''))).slice(0, 8);
-    const ESTR = { enviado: 'Por revisar', observado: 'Observado', aprobado: 'Aprobado' };
+    const ESTR = { enviado: 'Por revisar', observado: 'Observado', aprobado: 'Aprobado', anulado: 'Anulado' };
     rBox.innerHTML = regs.map(r => `<a class="it" style="display:block;text-decoration:none;color:inherit" href="../fmt/?r=${encodeURIComponent(r.id)}#registros"><b>${esc(r.numero || r.codigo)}</b> ${esc(r.nombre || '')}<div style="color:var(--tx-3);font-size:12px;margin-top:2px">${esc(r.fechaOp || '')} · ${esc(ESTR[r.estado] || r.estado)}${r.nAlertas ? ` · ${r.nAlertas} alerta${r.nAlertas > 1 ? 's' : ''}` : ''}</div></a>`).join('')
       || '<div class="muted" style="font-size:13px">Sin registros todavía.</div>';
   } catch { rBox.innerHTML = '<div class="muted" style="font-size:13px">Sin acceso a Registro de formatos.</div>'; }

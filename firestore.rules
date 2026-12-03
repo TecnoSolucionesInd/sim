@@ -123,6 +123,12 @@ service cloud.firestore {
                         && resource.data.estado == 'observado'
                         && request.resource.data.estado == 'enviado'
                         && request.resource.data.creadoPor == resource.data.creadoPor
+                        && request.resource.data.numero == resource.data.numero)
+                    // Anular (ejemplos, pruebas, errores): solo Admin, en cualquier estado; conserva número y contenido
+                    || (esAdminDe('fmt')
+                        && resource.data.estado != 'anulado'
+                        && request.resource.data.estado == 'anulado'
+                        && request.resource.data.creadoPor == resource.data.creadoPor
                         && request.resource.data.numero == resource.data.numero);
       allow delete: if esAdmin();
     }
