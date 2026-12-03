@@ -1,4 +1,4 @@
-// Agua de planta: pozos de agua producto de ósmosis, módulos y consumo de producción congelado.
+// Agua de planta: pozos de agua producto de ósmosis, módulos y consumos (producción congelado y planta de hielo).
 // Compartido por el formato R-303 (Registro de formatos) y el aplicativo Agua de planta.
 
 export const POZOS = [
@@ -36,7 +36,8 @@ export const R303 = {
   altura: (p) => `${p}h`, volumen: (p) => `${p}v`, estado: (m) => `${m}e`, destino: 'dst',
   medidor: {
     o: { tIni: 'oTi', lIni: 'oLi', tFin: 'oTf', lFin: 'oLf', vol: 'oV', dur: 'oD', q: 'oQ' },   // producción de ósmosis
-    c: { tIni: 'cTi', lIni: 'cLi', tFin: 'cTf', lFin: 'cLf', vol: 'cV', dur: 'cD', q: 'cQ' }    // consumo de producción congelado
+    c: { tIni: 'cTi', lIni: 'cLi', tFin: 'cTf', lFin: 'cLf', vol: 'cV', dur: 'cD', q: 'cQ' },   // consumo de producción congelado
+    h: { tIni: 'hTi', lIni: 'hLi', tFin: 'hTf', lFin: 'hLf', vol: 'hV', dur: 'hD', q: 'hQ' }    // consumo de planta de hielo (desde dic 2026)
   }
 };
 export const ESTADOS_MODULO = ['Produciendo', 'Retrolavado', 'Parado'];
@@ -48,7 +49,7 @@ export const DESTINOS = ['Pozos 1 y 2', 'Pozo 3'];
 export const CAMPOS_PUBLICOS = [
   ...POZOS.flatMap(p => [R303.altura(p.id), R303.volumen(p.id)]),
   ...MODULOS.map(m => R303.estado(m.id)), R303.destino,
-  ...Object.values(R303.medidor.o), ...Object.values(R303.medidor.c)
+  ...Object.values(R303.medidor.o), ...Object.values(R303.medidor.c), ...Object.values(R303.medidor.h)
 ];
 export function muestraPublica(r) {
   const v = {};

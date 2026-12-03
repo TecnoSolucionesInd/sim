@@ -2,7 +2,8 @@
 // Caudalímetros mecánicos: cada muestra trae lectura inicial y final con su hora. Todas las lecturas,
 // en orden de tiempo, forman la curva del totalizador; con ella se obtiene lo producido o consumido
 // entre dos momentos cualesquiera (dentro de una muestra o entre muestras).
-// La producción de ósmosis tiene un solo caudalímetro para los dos módulos.
+// La producción de ósmosis tiene un solo caudalímetro para los dos módulos. Consumos: producción congelado y planta de hielo
+// (este último se registra desde dic 2026; las muestras anteriores no lo tienen y se toman como sin consumo medido).
 import { area, capacidad, disponibilidad, R303 } from '../../core/agua.js';
 
 export const num = (x) => (x == null || x === '' ? NaN : Number(String(x).replace(',', '.')));
@@ -41,13 +42,13 @@ export function lecturas(regs, P, turnos) {
         pozos[p.id] = ok(h) ? { h, vol: Math.max(0, Math.min(h, p.alto)) * area(p), pct: Math.max(0, Math.min(1, h / p.alto)) } : null;
       });
       const est = Object.fromEntries(P.modulos.map(m => [m.id, v[R303.estado(m.id)] || '']));
-      const o = muestra(v, R303.medidor.o), c = muestra(v, R303.medidor.c);
+      const o = muestra(v, R303.medidor.o), c = muestra(v, R303.medidor.c), hi = muestra(v, R303.medidor.h);
       const esp = caudalEsperado(est, P);
       // el nivel se mide al cerrar la muestra
       const t = ok(o.tf) ? Math.max(o.tf, ok(c.tf) ? c.tf : 0) : d.getTime();
       return {
         id: r.id, numero: r.numero || '', t, d: new Date(t), turno: r.turno || '', usuario: r.creadoPorNombre || '',
-        pozos, est, o, c, esp, ef: esp > 0 && ok(o.q) ? o.q / (esp * 1) : NaN, destino: v[R303.destino] || '',
+        pozos, est, o, c, h: hi, esp, ef: esp > 0 && ok(o.q) ? o.q / (esp * 1) : NaN, destino: v[R303.destino] || '',
         stock: P.pozos.every(p => pozos[p.id]) ? suma(P.pozos, p => pozos[p.id].vol) : NaN
       };
     })
@@ -84,7 +85,7 @@ export function lecturaEn(pts, t) {
   return pts[pts.length - 1][1];
 }
 
-// Trasvase manual: el pozo de producción (del que sale el agua a producción congelado) es el único que abastece;
+// Trasvase manual: el pozo de producción (del que salen los consumos) es el único que abastece;
 // cuando baja mucho se bombea a mano desde los otros pozos. Se reconoce porque, entre dos muestras, ese pozo sube
 // más de lo que pudo entrar por ósmosis (aunque entrara toda) y los otros pozos bajan o quedan casi vacíos.
 export function trasvase(a, b, prod, cons, P) {
@@ -103,8 +104,8 @@ export function trasvase(a, b, prod, cons, P) {
 }
 
 export function analisis(L, P) {
-  const po = curva(L, 'o'), pc = curva(L, 'c');
-  const To = tramos(po), Tc = tramos(pc);
+  const po = curva(L, 'o'), pc = curva(L, 'c'), ph = curva(L, 'h');
+  const To = tramos(po), Tc = tramos(pc), Th = tramos(ph), h0 = ph.length ? ph[0][0] : Infinity;
   const caudalTotal = suma(P.modulos, m => m.caudal), disp = disponibilidad(P.retrolavado);
   // balance entre muestras: lo que entró − lo que salió frente al cambio de volumen en pozos
   const bal = [];
@@ -113,21 +114,24 @@ export function analisis(L, P) {
     const pa = lecturaEn(po, a.t), pb = lecturaEn(po, b.t), ca = lecturaEn(pc, a.t), cb = lecturaEn(pc, b.t);
     if ([pa, pb, ca, cb].some(x => x == null) || !ok(a.stock) || !ok(b.stock)) continue;
     const dt = (b.t - a.t) / 36e5; if (!(dt > 0) || dt > 24) continue;
-    const prod = pb - pa, cons = cb - ca, dS = b.stock - a.stock;
-    const tras = trasvase(a, b, prod, cons, P);
+    // planta de hielo: antes de su primera lectura no hay consumo medido; desde entonces se exige en ambos extremos
+    let hielo = 0;
+    if (b.t > h0) { const ha = lecturaEn(ph, a.t), hb = lecturaEn(ph, b.t); if (ha == null || hb == null) continue; hielo = hb - ha; }
+    const prod = pb - pa, cons = cb - ca, dS = b.stock - a.stock, sale = cons + hielo;
+    const tras = trasvase(a, b, prod, sale, P);
     // con trasvase manual no se cuenta como diferencia: el agua viene de los otros pozos, no de los caudalímetros
-    bal.push({ a, b, dt, prod, cons, dS, noCont: tras ? 0 : prod - cons - dS, noContBruto: prod - cons - dS, tras, dia: isoDia(b.d) });
+    bal.push({ a, b, dt, prod, cons, hielo, dS, noCont: tras ? 0 : prod - sale - dS, noContBruto: prod - sale - dS, tras, dia: isoDia(b.d) });
   }
-  return { po, pc, To, Tc, bal, caudalTotal, disp };
+  return { po, pc, ph, To, Tc, Th, h0, bal, caudalTotal, disp };
 }
 
 // Ritmos de las últimas horas (desde la última lectura)
 export function ritmos(A, horas) {
-  const fin = Math.max(A.To.at(-1)?.tb || 0, A.Tc.at(-1)?.tb || 0); if (!fin) return null;
+  const fin = Math.max(A.To.at(-1)?.tb || 0, A.Tc.at(-1)?.tb || 0, A.Th.at(-1)?.tb || 0); if (!fin) return null;
   const w = (T) => T.filter(x => x.tb > fin - horas * 36e5);
   const r = (T) => { const v = w(T), dt = suma(v, x => x.dt); return dt ? suma(v, x => x.vol) / dt : NaN; };
-  const prod = r(A.To), cons = r(A.Tc);
-  return { prod, cons, neto: prod - cons, teo: A.caudalTotal * A.disp };
+  const prod = r(A.To), cons = r(A.Tc), hielo = r(A.Th), hi = ok(hielo) ? hielo : 0;
+  return { prod, cons, hielo, neto: prod - cons - hi, teo: A.caudalTotal * A.disp };
 }
 
 export function autonomia(stock, R, P) {
@@ -139,9 +143,10 @@ export function autonomia(stock, R, P) {
 
 // Resumen por día (lo producido y consumido según los totalizadores)
 export function porDia(A, L, P) {
-  const m = new Map(), get = (d) => m.get(d) || m.set(d, { dia: d, prod: 0, dtP: 0, cons: 0, dtC: 0, noCont: 0, muestras: [] }).get(d);
+  const m = new Map(), get = (d) => m.get(d) || m.set(d, { dia: d, prod: 0, dtP: 0, cons: 0, dtC: 0, hielo: 0, dtH: 0, noCont: 0, muestras: [] }).get(d);
   A.To.forEach(x => { const d = get(x.dia); d.prod += x.vol; d.dtP += x.dt; });
   A.Tc.forEach(x => { const d = get(x.dia); d.cons += x.vol; d.dtC += x.dt; });
+  A.Th.forEach(x => { const d = get(x.dia); d.hielo += x.vol; d.dtH += x.dt; });
   A.bal.forEach(x => { get(x.dia).noCont += x.noCont; });
   L.forEach(x => { if (ok(x.ef)) get(isoDia(x.d)).muestras.push(x.ef); });
   return [...m.values()].map(d => ({ ...d, teo: A.caudalTotal * A.disp * d.dtP, ef: d.dtP ? d.prod / (A.caudalTotal * A.disp * d.dtP) : NaN,
@@ -162,6 +167,7 @@ export function alarmas(L, A, aut, P) {
   const u = L[L.length - 1];
   if (u) {
     P.modulos.forEach(m => { if (u.est[m.id] === 'Parado') out.push({ nivel: 'bad', t: u.t, tipo: 'Módulo parado', texto: `${m.nombre} registrado como parado en la última muestra.` }); });
+    if (ok(u.h.lf) && ok(u.h.li) && u.h.lf < u.h.li) out.push({ nivel: 'warn', t: u.t, tipo: 'Lectura de planta de hielo', texto: `En la última muestra la lectura final del caudalímetro de planta de hielo (${u.h.lf}) es menor que la inicial (${u.h.li}): revisar la anotación.` });
     if (ok(u.o.dt) && u.o.dt < 0.25) out.push({ nivel: 'warn', t: u.t, tipo: 'Muestra muy corta', texto: `La última muestra de ósmosis duró ${Math.round(u.o.dt * 60)} min: con caudalímetro mecánico conviene al menos 30 min para un caudal confiable.` });
   }
   if (ok(aut.horas) && aut.horas < (Number(P.alertaHoras) || 24)) out.push({ nivel: aut.horas < (Number(P.criticoHoras) || 12) ? 'bad' : 'warn', t: u?.t, tipo: 'Programar cisternas',

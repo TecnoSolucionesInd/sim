@@ -381,6 +381,13 @@ Ver **REDISENO.md** (archivo de continuación: qué está hecho, qué falta y c�
 común, Administración, Equipos, Plan, Informes, Formatos, Agua y Materiales. Hechos también Costos (falta verlo con datos reales y su PDF) y la plantilla. Congelamiento va por fases y se queda oscuro con el tema de la portada (`apps/cong/tema.css`): fases 1 (base) y 2 (gráficas) hechas; falta el detalle (fase 3).
 
 ## Bitácora
+- 2026-12-03: **Agua — consumo de planta de hielo.** R-303 (formato predefinido) con sección nueva "Consumo de planta de hielo"
+  (caudalímetro mecánico, ids `hTi hLi hTf hLf hV hD hQ` en `core/agua.js`, también en la vista pública). Para usarla: Plantillas →
+  R-303 → "Reemplazar con el formato predefinido" → emitir nueva revisión. Agua de planta: el hielo sale de los pozos (ramal antes del
+  caudalímetro de congelado), entra al balance, la autonomía y el trasvase; las muestras previas a la primera lectura cuentan sin
+  consumo medido. HMI: mímico, tarjeta lateral y escena 3D (ramal, caudalímetro y edificio). Análisis: KPI, curva, consumo diario
+  por destino (% hielo), tarjeta Planta de hielo (periodo, promedio por día completo ≥ 22 h, caudal, % del total, día máximo),
+  columnas en resumen diario y últimas muestras. Imagen/PDF con consumos y balance.
 - 2026-12-03: Registro de formatos — **Anular registro** (solo Admin del aplicativo, en cualquier estado, con motivo obligatorio).
   Conserva número y contenido, marca de agua ANULADO, pestaña Anulados e historial. Ósmosis inversa, Agua de planta, Materiales e
   inventario y los pendientes del llenado ignoran los anulados; un R-303 anulado sale de la vista pública. Regla nueva en

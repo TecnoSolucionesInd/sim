@@ -103,7 +103,9 @@ input[type=number],input[type=text]{font:inherit;font-size:13px;border:1px solid
 .side{display:flex;flex-direction:column;gap:12px}
 .k{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:12px 14px;position:relative;overflow:hidden}
 .k::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent)}
-.k.bad::before{background:var(--bad)}.k.warn::before{background:var(--warn)}.k.ok::before{background:var(--ok)}
+.k.bad::before{background:var(--bad)}.k.warn::before{background:var(--warn)}.k.ok::before{background:var(--ok)}.k.hi::before{background:#3B8FD9}
+.hl{display:grid;gap:12px;margin-top:6px}.hl>div{display:grid;gap:1px;padding:0 0 10px;border-bottom:1px solid var(--line)}.hl>div:last-child{border-bottom:0;padding-bottom:0}.hl small{font-size:11.5px;color:var(--muted)}.hl b{font-size:21px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}.hl span{font-size:12px;color:var(--ink2)}
+.mbs{display:grid;gap:8px;align-content:center;min-width:0}.mbs .mb{padding:9px 12px;gap:3px}.mbs .mb .v{font-size:23px}.mb.hi{border-left:3px solid #3B8FD9}.mbs .bl{font-size:12px;color:var(--ink2);line-height:1.35;padding:0 4px}
 .k small{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
 .k .v{font-size:24px;font-weight:650;margin:4px 0 2px}.k .v em{font-style:normal;font-size:13px;font-weight:500;color:var(--ink2);margin-left:4px}
 .k .s{font-size:12px;color:var(--ink2)}
@@ -258,7 +260,7 @@ input[type=number],input[type=text]{font:inherit;font-size:13px;border:1px solid
 <header id="hd">
   <div class="row">
     <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5FD3CC" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s-6.5 7.1-6.5 11.6a6.5 6.5 0 0 0 13 0C18.5 9.8 12 2.7 12 2.7z"/><path d="M8.6 14.6a3.4 3.4 0 0 0 3.4 3.4"/></svg></div>
-    <div class="tt"><h1>Agua de planta</h1><div class="sub">Pozos · producción de ósmosis · consumo de producción congelado</div></div>
+    <div class="tt"><h1>Agua de planta</h1><div class="sub">Pozos · producción de ósmosis · consumos de congelado y planta de hielo</div></div>
     <div class="meta" id="meta"></div>
   </div>
   <nav id="tabs"></nav>
@@ -382,7 +384,7 @@ function render() {
   if (!VISTAS.length) return v.innerHTML = '<div class="vacio">Su usuario no tiene módulos habilitados en este aplicativo.</div>';
   if (ST.vista === 'parametros') return vistaParametros(v, C);
   if (!C.L.length && PUB) return v.innerHTML = `${ST.err ? `<div class="aviso bad">${esc(ST.err)}</div>` : ''}<div class="card" style="max-width:640px;margin:30px auto"><h3>Sin muestras todavía</h3><p class="hint" style="font-size:13px;line-height:1.6">El estado del agua aparecerá aquí apenas se registre la próxima muestra.</p></div>`;
-  if (!C.L.length) return v.innerHTML = `${ST.err ? `<div class="aviso bad">${esc(ST.err)}</div>` : ''}<div class="card" style="max-width:640px;margin:30px auto"><h3>Sin muestras todavía</h3><p class="hint" style="font-size:13px;line-height:1.6">El panel se arma con el formato <b>R-303 Control de agua</b>: altura de cada pozo y lecturas inicial y final de los caudalímetros de ósmosis y de producción congelado. Emita el R-303 en Registro de formatos y registre la primera muestra.</p></div>`;
+  if (!C.L.length) return v.innerHTML = `${ST.err ? `<div class="aviso bad">${esc(ST.err)}</div>` : ''}<div class="card" style="max-width:640px;margin:30px auto"><h3>Sin muestras todavía</h3><p class="hint" style="font-size:13px;line-height:1.6">El panel se arma con el formato <b>R-303 Control de agua</b>: altura de cada pozo y lecturas inicial y final de los caudalímetros de ósmosis, producción congelado y planta de hielo. Emita el R-303 en Registro de formatos y registre la primera muestra.</p></div>`;
   if (ST.vista === 'analisis') return vistaAnalisis(v, C);
   return vistaHMI(v, C);
 }
@@ -392,14 +394,15 @@ function banner(C) {
   if (!Number.isFinite(h) || h >= (Number(P.alertaHoras) || 24)) return '';
   const nivel = h < (Number(P.criticoHoras) || 12) ? 'bad' : 'warn';
   return `<div class="aviso ${nivel}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 22px"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-    <div><b>${nivel === 'bad' ? 'Programar cisternas' : 'Atención al nivel de agua'}</b><div>En las últimas 24 h el consumo de producción congelado superó a la producción de ósmosis en ${nf(-C.R24.neto, 1)} m³/h. A ese ritmo los pozos llegan a la reserva mínima en <b>${horasTxt(h)}</b> (aprox. ${fh(C.ult.t + h * 36e5)}).</div></div></div>`;
+    <div><b>${nivel === 'bad' ? 'Programar cisternas' : 'Atención al nivel de agua'}</b><div>En las últimas 24 h el consumo (producción congelado y planta de hielo) superó a la producción de ósmosis en ${nf(-C.R24.neto, 1)} m³/h. A ese ritmo los pozos llegan a la reserva mínima en <b>${horasTxt(h)}</b> (aprox. ${fh(C.ult.t + h * 36e5)}).</div></div></div>`;
 }
 
 // ---------- estado en una muestra ----------
 function estadoEn(C, i) {
   const x = C.L[i], P = C.P;
   const prod = Number.isFinite(x.o.q) ? x.o.q : 0, cons = Number.isFinite(x.c.q) ? x.c.q : 0;
-  return { x, prod, cons, esp: x.esp, ef: x.ef, teo: K.caudalEsperado(Object.fromEntries(P.modulos.map(m => [m.id, 'Produciendo'])), P) };
+  const hayH = Number.isFinite(x.h.q), hielo = hayH ? x.h.q : 0;
+  return { x, prod, cons, hielo, hayH, bal: prod - cons - hielo, esp: x.esp, ef: x.ef, teo: K.caudalEsperado(Object.fromEntries(P.modulos.map(m => [m.id, 'Produciendo'])), P) };
 }
 
 // Transición de niveles: como el panel se vuelve a dibujar en cada muestra, cada barra arranca en su valor anterior
@@ -450,7 +453,7 @@ function vistaHMI(v, C) {
     const E = estadoEn(C, i), x = E.x, ultimo = i === L.length - 1;
     const pct = x.stock / cap, h = C.aut.horas, res = cap * (P.reservaPct || 0) / 100;
     const nEf = nivelEf(E.ef, P);
-    const a3 = x.destino === 'Pozo 3', sale = P.pozoProduccion || 'p2', bal = E.prod - E.cons;
+    const a3 = x.destino === 'Pozo 3', sale = P.pozoProduccion || 'p2', bal = E.bal;
     const orden = ['p3', 'p1', 'p2'].map(id => P.pozos.find(p => p.id === id)).filter(Boolean);
     const tanques = (orden.length === P.pozos.length ? orden : P.pozos).map(p => {
       const z = x.pozos[p.id], entra = E.prod > 0 && (a3 ? p.id === 'p3' : p.id !== 'p3');
@@ -463,10 +466,11 @@ function vistaHMI(v, C) {
         <div class="s">${E.prod > 0 ? `Llenando ${esc(x.destino || 'pozos')}` : 'Sin producción en esta muestra'}</div></div>
       <div class="mf ${E.prod > 0 ? 'on' : ''}"></div>
       <div class="tks">${tanques}</div>
-      <div class="mf ${E.cons > 0 ? 'on' : ''}"></div>
-      <div class="mb"><small>Producción congelado · consumo</small><div class="v num">${nf(E.cons, 1)}<em>m³/h</em></div>
-        <div class="s">Balance <b style="color:${bal >= 0 ? 'var(--ok)' : 'var(--bad)'}">${bal >= 0 ? '+' : ''}${nf(bal, 1)} m³/h</b></div>
-        <div class="s">${bal >= 0 ? 'Los pozos suben' : 'Los pozos bajan'}</div></div>`;
+      <div class="mf ${E.cons + E.hielo > 0 ? 'on' : ''}"></div>
+      <div class="mbs">
+        <div class="mb"><small>Producción congelado · consumo</small><div class="v num">${nf(E.cons, 1)}<em>m³/h</em></div></div>
+        <div class="mb hi"><small>Planta de hielo · consumo</small><div class="v num">${E.hayH ? nf(E.hielo, 1) : '—'}<em>m³/h</em></div>${E.hayH ? '' : '<div class="s">Sin lectura en esta muestra</div>'}</div>
+        <div class="bl">Balance <b style="color:${bal >= 0 ? 'var(--ok)' : 'var(--bad)'}">${bal >= 0 ? '+' : ''}${nf(bal, 1)} m³/h</b> · ${bal >= 0 ? 'los pozos suben' : 'los pozos bajan'}</div></div>`;
     const sv = $('#sVivo'); if (sv) { sv.classList.toggle('hist', !ultimo); sv.querySelector('span').textContent = ultimo ? (PUB ? 'Última muestra' : 'En vivo') : 'Histórico'; }
     $('#side').innerHTML = `
       <div class="k"><small>Agua disponible en pozos</small><div class="v num">${nf(x.stock, 0)}<em>m³ de ${nf(cap, 0)}</em></div>
@@ -481,8 +485,10 @@ function vistaHMI(v, C) {
         <div class="chips">${P.modulos.map(m => { const e = x.est[m.id]; return `<span class="chip ${e === 'Produciendo' ? 'ok' : e === 'Retrolavado' ? 'warn' : 'bad'}">${esc(m.nombre)} · ${esc(e || '—')}</span>`; }).join('')}</div>
         <div class="s" style="margin-top:8px">Muestra de ${nf(x.o.dt * 60, 0)} min: ${nf(x.o.li, 1)} → ${nf(x.o.lf, 1)} m³ (${nf(x.o.vol, 1)} m³)</div></div>
       <div class="k"><small>Consumo de producción congelado</small><div class="v num">${nf(E.cons, 1)}<em>m³/h</em></div>
-        <div class="s">Balance: <b style="color:${E.prod - E.cons >= 0 ? 'var(--ok)' : 'var(--bad)'}">${E.prod - E.cons >= 0 ? '+' : ''}${nf(E.prod - E.cons, 1)} m³/h</b> ${E.prod - E.cons >= 0 ? '(los pozos suben)' : '(los pozos bajan)'}</div>
-        <div class="s" style="margin-top:4px">Muestra de ${nf(x.c.dt * 60, 0)} min: ${nf(x.c.vol, 1)} m³</div></div>`;
+        <div class="s">Muestra de ${nf(x.c.dt * 60, 0)} min: ${nf(x.c.vol, 1)} m³</div></div>
+      <div class="k hi"><small>Consumo de planta de hielo</small><div class="v num">${E.hayH ? nf(E.hielo, 1) : '—'}<em>m³/h</em></div>
+        <div class="s">${E.hayH ? `Muestra de ${nf(x.h.dt * 60, 0)} min: ${nf(x.h.li, 1)} → ${nf(x.h.lf, 1)} m³ (${nf(x.h.vol, 1)} m³) · ${E.cons + E.hielo > 0 ? nf(E.hielo / (E.cons + E.hielo) * 100, 0) : '—'} % del consumo` : 'Sin lectura del caudalímetro en esta muestra'}</div>
+        <div class="s" style="margin-top:4px">Balance de pozos: <b style="color:${E.bal >= 0 ? 'var(--ok)' : 'var(--bad)'}">${E.bal >= 0 ? '+' : ''}${nf(E.bal, 1)} m³/h</b> ${E.bal >= 0 ? '(suben)' : '(bajan)'}</div></div>`;
     $('#tPoz').innerHTML = P.pozos.map(p => { const z = x.pozos[p.id];
       return `<tr><td><b>${esc(p.nombre)}</b></td><td class="num">${nf(p.largo, 2)} × ${nf(p.ancho, 2)} × ${nf(p.alto, 3)} m</td><td class="r num">${nf(area(p), 2)} m²</td><td class="r num">${nf(capacidad(p), 1)} m³</td>
         <td class="r num">${z ? nf(z.h, 2) + ' m' : '—'}</td><td class="r num"><b>${z ? nf(z.vol, 1) + ' m³' : '—'}</b></td>
@@ -549,7 +555,7 @@ async function reporte(C) {
   const logo = await cargarImg(LOGO);
   if (logo) { const r = Math.min(150 / logo.width, 48 / logo.height); g.drawImage(logo, 24 + (170 - logo.width * r) / 2, 16 + (64 - logo.height * r) / 2, logo.width * r, logo.height * r); }
   g.fillStyle = '#FFFFFF'; g.font = F(700, 30); g.fillText('Agua de planta · Estado de pozos y producción', 220, 50);
-  g.fillStyle = '#9FB1C3'; g.font = F(400, 18); g.fillText('Pozos · producción de ósmosis · consumo de producción congelado', 220, 78);
+  g.fillStyle = '#9FB1C3'; g.font = F(400, 18); g.fillText('Pozos · producción de ósmosis · consumos de congelado y planta de hielo', 220, 78);
   g.textAlign = 'right'; g.fillStyle = '#FFFFFF'; g.font = F(600, 22); g.fillText(fh(x.t), W - 28, 50);
   g.fillStyle = '#9FB1C3'; g.font = F(400, 16); g.fillText(`${x.turno ? 'Turno ' + x.turno + ' · ' : ''}${x.numero}`, W - 28, 76); g.textAlign = 'left';
   // aviso
@@ -587,12 +593,13 @@ async function reporte(C) {
     g.font = F(600, 15); let xx = cx + 22;
     P.modulos.forEach(m => { const e = x.est[m.id] || '—', t = `${m.nombre} · ${e}`, w = g.measureText(t).width + 22;
       rr(xx, y + 108, w, 26, 13, e === 'Produciendo' ? '#E5F2E9' : e === 'Retrolavado' ? '#FBF0D9' : '#F9E2E2'); g.fillStyle = e === 'Produciendo' ? '#2f8f4e' : e === 'Retrolavado' ? '#9a6600' : '#cc3d3d'; g.fillText(t, xx + 11, y + 126); xx += w + 8; }); });
-  const bal = E.prod - E.cons;
-  tarjeta(112, '#1D2E40', 'Consumo de producción congelado', nf(E.cons, 1), 'm³/h', `Balance ${bal >= 0 ? '+' : ''}${nf(bal, 1)} m³/h · ${bal >= 0 ? 'los pozos suben' : 'los pozos bajan'}`);
+  const bal = E.bal;
+  tarjeta(132, '#1D2E40', 'Consumos (congelado + planta de hielo)', nf(E.cons + E.hielo, 1), 'm³/h', `Congelado ${nf(E.cons, 1)} · Planta de hielo ${E.hayH ? nf(E.hielo, 1) : '—'} m³/h`, (y) => {
+    g.fillStyle = bal >= 0 ? '#2f8f4e' : '#cc3d3d'; g.font = F(600, 16); g.fillText(`Balance ${bal >= 0 ? '+' : ''}${nf(bal, 1)} m³/h · ${bal >= 0 ? 'los pozos suben' : 'los pozos bajan'}`, cx + 22, y + 122); });
   // últimas 24 h hasta la muestra
   const v24 = (T) => T.filter(z => z.tb <= x.t && z.tb > x.t - 864e5).reduce((s, z) => s + z.vol, 0);
-  const pr24 = v24(C.A.To), co24 = v24(C.A.Tc);
-  if (cy + 112 < H - 50) tarjeta(112, pr24 - co24 >= 0 ? '#2f8f4e' : '#c98500', 'Últimas 24 horas', `${pr24 - co24 >= 0 ? '+' : ''}${nf(pr24 - co24, 0)}`, 'm³ de balance', `Producido ${nf(pr24, 0)} m³ · consumido ${nf(co24, 0)} m³`);
+  const pr24 = v24(C.A.To), co24 = v24(C.A.Tc) + v24(C.A.Th), hi24 = v24(C.A.Th);
+  if (cy + 112 < H - 50) tarjeta(112, pr24 - co24 >= 0 ? '#2f8f4e' : '#c98500', 'Últimas 24 horas', `${pr24 - co24 >= 0 ? '+' : ''}${nf(pr24 - co24, 0)}`, 'm³ de balance', `Producido ${nf(pr24, 0)} m³ · consumido ${nf(co24, 0)} m³ (hielo ${nf(hi24, 0)})`);
   // pie
   g.fillStyle = '#6A7684'; g.font = F(400, 14);
   g.fillText(`SIM · Agua de planta · ${P.pozos.map(p => `${p.nombre} ${x.pozos[p.id] ? nf(x.pozos[p.id].h, 2) + ' m' : '—'}`).join(' · ')}`, 24, H - 20);
@@ -628,7 +635,8 @@ function bordeGuia(i) {
 // ---------- escena 3D (Three.js) según la distribución de planta ----------
 // Planta (vista desde arriba, el frente es +z): Pozo 3 a la izquierda; Pozo 2 (atrás) y Pozo 1 (adelante) juntos a su derecha;
 // módulos 1 y 2 a la derecha. Ósmosis → caudalímetro de ósmosis → reparto por el frente al Pozo 1 (1 y 2) o al Pozo 3.
-// Salida a producción congelado desde el Pozo 2, por el fondo, con su caudalímetro y directo a la nave.
+// Salida a producción congelado desde el Pozo 2, por el fondo, con su caudalímetro y directo a la nave; antes del caudalímetro
+// de congelado sale el ramal a la planta de hielo (atrás), con su propio caudalímetro.
 const COLOR_EST = { Produciendo: '#3DDC6A', Retrolavado: '#F2B234', Parado: '#E5484D' };
 function escena3D(box, P) {
   const T = window.THREE;
@@ -788,6 +796,7 @@ function escena3D(box, P) {
   const sube = (x, zf, Hh) => [[x, yT, zf + 0.7], [x, Hh + 0.25, zf + 0.7], [x, Hh + 0.25, zf - e - 0.9], [x, Hh - 0.25, zf - e - 0.9]];
   // salida a producción congelado: desde el Pozo 2 por el fondo, directo a la nave (no toca la ósmosis)
   const zC = pos.p2[1] - p1.ancho / 2 + 0.9, yC = p1.alto + 0.65, xNave = xDer + 16.5;
+  const xTe = xDer + 2.4, zHi = zC - 7, xHi = xDer + 9.5;   // ramal a planta de hielo
   const TUB = {
     m1: tubo([[xM, 1.2, MOD.m1.g.position.z], [xCol, yT, MOD.m1.g.position.z], [xCol, yT, MOD.m2.g.position.z]], 0x2a78d6),
     m2: tubo([[xM, 1.2, MOD.m2.g.position.z], [xCol, yT, MOD.m2.g.position.z]], 0xeb6834),
@@ -795,7 +804,8 @@ function escena3D(box, P) {
     dist: tubo([[xMed, yT, zH], [xR2, yT, zH]], 0x1fa38a, 0.19),
     a12: tubo([[xR2, yT, zH], ...sube(xR2, zF2, p2.alto)], 0x1fa38a),
     a3: tubo([[xR2, yT, zH], [xR3, yT, zH], ...sube(xR3, zF3, p3.alto)], 0x9aa8b6),
-    cons: tubo([[xDer - e - 0.9, p1.alto - 0.35, zC], [xDer - e - 0.9, yC, zC], [xDer + 1.4, yC, zC], [xNave - 3.1, yC, zC]], 0, 0.2, acero)
+    cons: tubo([[xDer - e - 0.9, p1.alto - 0.35, zC], [xDer - e - 0.9, yC, zC], [xDer + 1.4, yC, zC], [xNave - 3.1, yC, zC]], 0, 0.2, acero),
+    hielo: tubo([[xTe, yC, zC], [xTe, yC, zHi], [xHi - 2.7, yC, zHi]], 0, 0.16, acero)
   };
   // caudalímetro de ósmosis (mecánico, con dial al frente)
   const MED = {};
@@ -824,6 +834,16 @@ function escena3D(box, P) {
     const pant = new T.Mesh(new T.PlaneGeometry(0.34, 0.22), new T.MeshStandardMaterial({ color: 0x67d88a, emissive: 0x3fbf66, emissiveIntensity: 0.6 })); pant.position.set(0, 0.92, 0.16); g.add(pant);
     MED.c = { g, ag: null, pant, ancla: new T.Vector3(xE, yC + 1.2, zC) };
   }
+  // caudalímetro de planta de hielo (mecánico, en el ramal que va hacia atrás)
+  {
+    const zM = zC - 3.4, g = new T.Group(); g.position.set(xTe, yC, zM); g.rotation.y = Math.PI / 2; sc.add(g);
+    const cuerpo = cil(0.26, 0.75, acero, 20); cuerpo.rotation.z = Math.PI / 2; g.add(cuerpo);
+    const cuello = cil(0.07, 0.45, acero, 10); cuello.position.y = 0.45; g.add(cuello);
+    const caja = cil(0.42, 0.18, acero, 32); caja.rotation.x = Math.PI / 2; caja.position.y = 0.92; g.add(caja);
+    const cara = new T.Mesh(new T.CircleGeometry(0.36, 40), new T.MeshBasicMaterial({ color: 0xffffff })); cara.position.set(0, 0.92, 0.095); g.add(cara);
+    const ag = new T.Mesh(new T.BoxGeometry(0.035, 0.3, 0.02), new T.MeshBasicMaterial({ color: 0x3b8fd9 })); ag.geometry.translate(0, 0.12, 0); ag.position.set(0, 0.92, 0.11); g.add(ag);
+    MED.h = { g, ag, ancla: new T.Vector3(xTe, yC + 1.1, zM) };
+  }
   // producción congelado
   const nave = new T.Group(); nave.position.set(xNave, 0, zC); sc.add(nave);
   const blanco = new T.MeshStandardMaterial({ color: 0xfafbfc, roughness: 0.6 });
@@ -834,26 +854,37 @@ function escena3D(box, P) {
   const franja = new T.Mesh(new T.BoxGeometry(6.03, 0.38, 5.43), new T.MeshStandardMaterial({ color: 0x1fa38a, roughness: 0.4 })); franja.position.y = 3.15; nave.add(franja);
   const puerta = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), new T.MeshStandardMaterial({ map: lienzo(64, 64, (c) => { c.fillStyle = '#7C8792'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#69737E'; for (let i = 0; i < 64; i += 6) c.fillRect(0, i, 64, 2); }), roughness: 0.6, metalness: 0.4 }));
   puerta.position.set(0.8, 1.55, 2.71); nave.add(puerta);
+  // planta de hielo
+  const hielo = new T.Group(); hielo.position.set(xHi, 0, zHi); sc.add(hielo);
+  { const c = new T.Mesh(new T.BoxGeometry(5.2, 3.2, 4.6), blanco); c.position.y = 1.6; c.castShadow = true; c.receiveShadow = true; hielo.add(c);
+    const z0 = new T.Mesh(new T.BoxGeometry(5.28, 0.35, 4.68), new T.MeshStandardMaterial({ color: 0x4a5561, roughness: 0.7 })); z0.position.y = 0.175; hielo.add(z0);
+    const b = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(5.2, 3.2, 4.6)), new T.LineBasicMaterial({ color: 0x3a4652 })); b.position.y = 1.6; hielo.add(b);
+    const t = new T.Mesh(new T.BoxGeometry(5.7, 0.3, 5.1), new T.MeshStandardMaterial({ color: 0x2f3a45, roughness: 0.55, metalness: 0.3 })); t.position.y = 3.35; t.castShadow = true; hielo.add(t);
+    const f = new T.Mesh(new T.BoxGeometry(5.23, 0.36, 4.63), new T.MeshStandardMaterial({ color: 0x3b8fd9, roughness: 0.4 })); f.position.y = 2.75; hielo.add(f);
+    // bloques de hielo en el frente
+    const hm = new T.MeshStandardMaterial({ color: 0xd8efff, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.9 });
+    [[-1.4, 0.35, 2.9], [-0.6, 0.35, 2.9], [-1.0, 0.95, 2.9]].forEach(([x, y, z]) => { const k = new T.Mesh(new T.BoxGeometry(0.7, 0.55, 0.9), hm); k.position.set(x, y + 0.03, z); k.castShadow = true; hielo.add(k); }); }
 
   // etiquetas
   const tag = (cls) => { const d = document.createElement('div'); d.className = 'tag ' + cls; box.appendChild(d); return d; };
   const guias = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); guias.setAttribute('class', 'guias'); box.appendChild(guias);
   Object.values(POZ).forEach(z => z.tag = tag(''));
   Object.values(MOD).forEach(z => z.tag = tag('mod'));
-  const tMedO = tag('med'), tMedC = tag('med co'), tCons = tag('cons');
+  const tMedO = tag('med'), tMedC = tag('med co'), tCons = tag('cons'), tMedH = tag('med co'), tHielo = tag('cons');
   const puntoPozo = (z) => new T.Vector3(z.g.position.x, z.p.alto * 0.5, z.g.position.z + (z.p.id === 'p1' ? 0 : -z.dz / 2 + 0.9));
   const anclas = () => [
     ...Object.values(POZ).map(z => [z.tag, puntoPozo(z)]),
     ...Object.values(MOD).map(z => [z.tag, new T.Vector3(z.g.position.x + 1.2, 2.3, z.g.position.z)]),
-    [tMedO, MED.o.ancla, 'der'], [tMedC, MED.c.ancla], [tCons, new T.Vector3(nave.position.x, 4.4, nave.position.z)]
+    [tMedO, MED.o.ancla, 'der'], [tMedC, MED.c.ancla], [tCons, new T.Vector3(nave.position.x, 4.4, nave.position.z)],
+    [tMedH, MED.h.ancla], [tHielo, new T.Vector3(hielo.position.x, 3.9, hielo.position.z)]
   ];
 
   // cámara
-  const CAJA = { x0: pos.p3[0] - p3.ancho / 2 - e - 0.6, x1: xNave + 3.4, z0: Math.min(-bloque / 2 - e, zC - 3) - 0.6, z1: zH + 0.6, y1: 4 };
+  const CAJA = { x0: pos.p3[0] - p3.ancho / 2 - e - 0.6, x1: xNave + 3.4, z0: Math.min(-bloque / 2 - e, zC - 3, zHi - 2.6) - 0.6, z1: zH + 0.6, y1: 4 };
   const tgt = new T.Vector3((CAJA.x0 + CAJA.x1) / 2, 0.6, (CAJA.z0 + CAJA.z1) / 2);
   // puntos que deben entrar en el cuadro: las esquinas de cada equipo y tubería
   const esquinas = [];
-  [...Object.values(POZ).map(z => z.g), ...Object.values(MOD).map(z => z.g), nave, ...Object.values(TUB).map(u => u.mesh)].forEach(o => {
+  [...Object.values(POZ).map(z => z.g), ...Object.values(MOD).map(z => z.g), nave, hielo, ...Object.values(TUB).map(u => u.mesh)].forEach(o => {
     const b = new T.Box3().setFromObject(o);
     [b.min.x, b.max.x].forEach(x => [b.min.y, b.max.y].forEach(y => [b.min.z, b.max.z].forEach(z => esquinas.push(new T.Vector3(x, y, z)))));
   });
@@ -925,7 +956,7 @@ function escena3D(box, P) {
       }
       u.gotas.instanceMatrix.needsUpdate = true;
     });
-    MED.o.ag.rotation.z = -t * (TUB.col.vel * 6); MED.c.pant.material.emissiveIntensity = TUB.cons.vel > 0 ? 0.5 + 0.25 * Math.sin(t * 4) : 0.1;
+    MED.o.ag.rotation.z = -t * (TUB.col.vel * 6); MED.c.pant.material.emissiveIntensity = TUB.cons.vel > 0 ? 0.5 + 0.25 * Math.sin(t * 4) : 0.1; MED.h.ag.rotation.z = -t * (TUB.hielo.vel * 6);
   };
   const loop = (now) => {
     if (!vivo) return;
@@ -958,10 +989,13 @@ function escena3D(box, P) {
       TUB.m1.vel = x.est.m1 === 'Produciendo' ? vel(E.prod / 2) : 0; TUB.m2.vel = x.est.m2 === 'Produciendo' ? vel(E.prod / 2) : 0;
       TUB.col.vel = vel(E.prod); TUB.a12.vel = a3 ? 0 : vel(E.prod); TUB.a3.vel = a3 ? vel(E.prod) : 0;
       TUB.a12.mat.color.set(a3 ? 0x9aa8b6 : 0x1fa38a); TUB.a3.mat.color.set(a3 ? 0x1fa38a : 0x9aa8b6);
-      TUB.cons.vel = E.cons > 0 ? 0.05 + Math.min(1, E.cons / 40) * 0.3 : 0;
+      TUB.cons.vel = E.cons + E.hielo > 0 ? 0.05 + Math.min(1, (E.cons + E.hielo) / 40) * 0.3 : 0;
+      TUB.hielo.vel = E.hielo > 0 ? 0.05 + Math.min(1, E.hielo / 15) * 0.3 : 0;
       tMedO.innerHTML = `<b>Caudalímetro ósmosis</b><div class="cu"><div class="big num">${nf(E.prod, 1)} m³/h</div>${nf(x.o.lf, 1)} m³</div>`;
-      tMedC.innerHTML = `<b>Caudalímetro producción</b><div class="cu"><div class="big num">${nf(E.cons, 1)} m³/h</div>${nf(x.c.lf, 1)} m³</div>`;
+      tMedC.innerHTML = `<b>Caudalímetro congelado</b><div class="cu"><div class="big num">${nf(E.cons, 1)} m³/h</div>${nf(x.c.lf, 1)} m³</div>`;
       tCons.innerHTML = `<b>Producción congelado</b><div class="cu"><div class="big num">${nf(E.cons, 1)} m³/h</div></div>`;
+      tMedH.innerHTML = `<b>Caudalímetro hielo</b><div class="cu"><div class="big num">${E.hayH ? nf(E.hielo, 1) + ' m³/h' : '—'}</div>${E.hayH ? nf(x.h.lf, 1) + ' m³' : 'sin lectura'}</div>`;
+      tHielo.innerHTML = `<b>Planta de hielo</b><div class="cu"><div class="big num">${E.hayH ? nf(E.hielo, 1) + ' m³/h' : '—'}</div></div>`;
     },
     camara,
     // imagen de la escena con sus etiquetas dibujadas, para el reporte
@@ -990,8 +1024,9 @@ function escena3D(box, P) {
           caja(puntoPozo(z), p.nombre, d ? [[`${nf(d.vol, 0)} m³`, 'g'], [`de ${nf(capacidad(p), 0)} m³ · ${nf(d.pct * 100, 0)} %`, 'n']] : [['sin lectura', 'n']]); });
         P.modulos.forEach(m => caja(new T.Vector3(MOD[m.id].g.position.x + 1.2, 2.3, MOD[m.id].g.position.z), m.nombre, [[x.est[m.id] || '—', 'n']], COLOR_EST[x.est[m.id]] || '#9AA8B6'));
         caja(MED.o.ancla, 'Caudalímetro ósmosis', [[`${nf(ULT.prod, 1)} m³/h`, 'g']], null, 'der');
-        caja(MED.c.ancla, 'Caudalímetro producción', [[`${nf(ULT.cons, 1)} m³/h`, 'g']]);
+        caja(MED.c.ancla, 'Caudalímetro congelado', [[`${nf(ULT.cons, 1)} m³/h`, 'g']]);
         caja(new T.Vector3(nave.position.x, 4.4, nave.position.z), 'Producción congelado', [[`${nf(ULT.cons, 1)} m³/h`, 'g']]);
+        caja(new T.Vector3(hielo.position.x, 3.9, hielo.position.z), 'Planta de hielo', [[ULT.hayH ? `${nf(ULT.hielo, 1)} m³/h` : 'sin lectura', ULT.hayH ? 'g' : 'n']]);
       }
       cascada(cajas, 6 * s, 6 * s).forEach(c => {
         const x0 = c.cx - c.w / 2, y0 = c.base - c.h, rr = 7 * s, [bx, by] = bordeGuia(c);
@@ -1023,9 +1058,15 @@ function vistaAnalisis(v, C) {
   const P = C.P, fin = C.L.at(-1).t, desde = fin - ST.periodo * 864e5;
   const L = C.L.filter(x => x.t > desde);
   const D = K.porDia(C.A, C.L, P).filter(d => new Date(d.dia + 'T23:59').getTime() > desde);
-  const To = C.A.To.filter(x => x.tb > desde), Tc = C.A.Tc.filter(x => x.tb > desde);
+  const To = C.A.To.filter(x => x.tb > desde), Tc = C.A.Tc.filter(x => x.tb > desde), Th = C.A.Th.filter(x => x.tb > desde);
   const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
   const prod = sum(To, x => x.vol), dtP = sum(To, x => x.dt), cons = sum(Tc, x => x.vol), dtC = sum(Tc, x => x.dt);
+  const hiel = sum(Th, x => x.vol), dtH = sum(Th, x => x.dt), hayH = Th.length > 0;
+  // planta de hielo: días completos (≥ 22 h medidas) para el promedio diario y el día de mayor consumo
+  const DH = D.filter(d => d.dtH >= 22), DHa = D.filter(d => d.dtH > 0);
+  const hDia = DH.length ? sum(DH, d => d.hielo) / DH.length : NaN, hMax = DH.reduce((m, d) => (!m || d.hielo > m.hielo ? d : m), null);
+  const pctH = (cons + hiel) > 0 && hayH ? hiel / (cons + hiel) : NaN;
+  const desdeH = Number.isFinite(C.A.h0) ? fh(C.A.h0) : '';
   const teo = C.A.caudalTotal * C.A.disp * dtP, ef = teo ? prod / teo : NaN;
   const bajas = L.filter(x => Number.isFinite(x.ef) && x.ef < (P.umbral || 85) / 100).length;
   v.innerHTML = `${ST.err ? `<div class="aviso bad">${esc(ST.err)}</div>` : ''}${banner(C)}
@@ -1036,9 +1077,9 @@ function vistaAnalisis(v, C) {
   </div>
   <div class="grid" style="margin-bottom:14px">
     ${[['Producido por ósmosis', nf(prod, 0), 'm³', `${nf(dtP ? prod / dtP : NaN, 1)} m³/h en promedio`, ''],
-       ['Frente al teórico con retrolavados', nf(ef * 100, 0), '%', `Teórico ${nf(teo, 0)} m³ (${nf(C.A.caudalTotal * C.A.disp, 1)} m³/h)`, nivelEf(ef, P) === 'mut' ? '' : nivelEf(ef, P)],
+       ['Frente al teórico con retrolavados', nf(ef * 100, 0), '%', `Teórico ${nf(teo, 0)} m³ · ${bajas} de ${L.length} muestras bajo el ${P.umbral} %`, nivelEf(ef, P) === 'mut' ? '' : nivelEf(ef, P)],
        ['Consumo producción congelado', nf(cons, 0), 'm³', `${nf(dtC ? cons / dtC : NaN, 1)} m³/h en promedio`, ''],
-       ['Muestras con producción baja', String(bajas), `de ${L.length}`, `Caudal menor al ${P.umbral} % de lo esperado`, bajas ? 'warn' : 'ok']]
+       ['Consumo planta de hielo', hayH ? nf(hiel, 0) : '—', 'm³', hayH ? `${nf(dtH ? hiel / dtH : NaN, 1)} m³/h · ${nf(pctH * 100, 0)} % del consumo total` : 'Sin lecturas en el periodo', 'hi']]
       .map(([a, b, u, s, k]) => `<div class="k c3 ${k}"><small>${a}</small><div class="v num">${b}<em>${u}</em></div><div class="s">${s}</div></div>`).join('')}
   </div>
   <div class="grid">
@@ -1051,21 +1092,33 @@ function vistaAnalisis(v, C) {
       <div class="leg"><span><i style="background:#2BA6A0"></i>Medido</span><span><i class="dash" style="border-color:#1B2733"></i>Esperado</span><span><i style="background:#cc3d3d"></i>Producción baja</span></div>
       <div class="ch"><canvas id="gQ"></canvas></div></div>
     <div class="card c6"><h3>Producción frente a consumo</h3><div class="hint">m³/h según los totalizadores: cuando el consumo pasa a la producción, los pozos bajan</div>
-      <div class="leg"><span><i style="background:#2BA6A0"></i>Producción ósmosis</span><span><i style="background:#1D2E40"></i>Consumo producción congelado</span></div>
+      <div class="leg"><span><i style="background:#2BA6A0"></i>Producción ósmosis</span><span><i style="background:#1D2E40"></i>Consumo congelado</span><span><i style="background:#3B8FD9"></i>Consumo planta de hielo</span></div>
       <div class="ch"><canvas id="gC"></canvas></div></div>
-    <div class="card c12"><h3>Resumen diario</h3><div class="hint">Volúmenes por diferencia de lecturas de los totalizadores. No contabilizada = producción − consumo − cambio de volumen en pozos (reboses, fugas o lecturas a revisar).</div>
-      <div class="scroll"><table class="tbl"><thead><tr><th>Día</th><th class="r">Producido</th><th class="r">Teórico</th><th class="r">Eficiencia</th><th class="r">Consumo</th><th class="r">Balance</th><th class="r">No contabilizada</th><th class="r">Muestras</th></tr></thead>
+    <div class="card c8"><h3>Consumo diario por destino</h3><div class="hint">m³ por día según los totalizadores; el número sobre cada barra es la parte de la planta de hielo</div>
+      <div class="leg"><span><i style="background:#1D2E40"></i>Producción congelado</span><span><i style="background:#3B8FD9"></i>Planta de hielo</span></div>
+      <div class="ch"><canvas id="gD"></canvas></div></div>
+    <div class="card c4"><h3>Planta de hielo</h3><div class="hint">${desdeH ? `Con caudalímetro desde ${desdeH}` : 'Aún sin lecturas del caudalímetro en el R-303'}</div>
+      ${hayH ? `<div class="hl">
+        <div><small>Consumo en el periodo</small><b class="num">${nf(hiel, 0)} m³</b><span>${nf(dtH, 0)} h medidas</span></div>
+        <div><small>Promedio por día completo</small><b class="num">${nf(hDia, 1)} m³/día</b><span>${DH.length ? `${DH.length} día${DH.length > 1 ? 's' : ''} con 22 h o más` : 'Aún no hay un día completo'}</span></div>
+        <div><small>Caudal promedio</small><b class="num">${nf(dtH ? hiel / dtH : NaN, 2)} m³/h</b><span>Última muestra: ${nf(C.L.at(-1)?.h.q, 2)} m³/h</span></div>
+        <div><small>Parte del consumo total</small><b class="num">${nf(pctH * 100, 0)} %</b><span>Congelado ${nf(cons, 0)} m³ · hielo ${nf(hiel, 0)} m³</span></div>
+        ${hMax ? `<div><small>Día de mayor consumo</small><b class="num">${nf(hMax.hielo, 1)} m³</b><span>${fdia(hMax.dia)}</span></div>` : ''}
+      </div>` : '<div class="vacio">El análisis aparece con las primeras muestras que traigan la lectura del caudalímetro de planta de hielo.</div>'}</div>
+    <div class="card c12"><h3>Resumen diario</h3><div class="hint">Volúmenes por diferencia de lecturas de los totalizadores. No contabilizada = producción − consumos (congelado y planta de hielo) − cambio de volumen en pozos (reboses, fugas o lecturas a revisar).</div>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Día</th><th class="r">Producido</th><th class="r">Teórico</th><th class="r">Eficiencia</th><th class="r">Congelado</th><th class="r">Planta de hielo</th><th class="r">Balance</th><th class="r">No contabilizada</th><th class="r">Muestras</th></tr></thead>
       <tbody>${D.slice().reverse().map(d => `<tr><td><b>${fdia(d.dia)}</b>${d.completo ? '' : ' <span style="font-size:11px;color:var(--muted)">(parcial)</span>'}</td>
         <td class="r num">${nf(d.prod, 1)} m³</td><td class="r num">${nf(d.teo, 1)} m³</td><td class="r">${Number.isFinite(d.ef) ? `<span class="st ${nivelEf(d.ef, P)}">${nf(d.ef * 100, 0)} %</span>` : '—'}</td>
-        <td class="r num">${nf(d.cons, 1)} m³</td><td class="r num" style="color:${d.prod - d.cons >= 0 ? 'var(--ok)' : 'var(--bad)'}">${d.prod - d.cons >= 0 ? '+' : ''}${nf(d.prod - d.cons, 1)} m³</td>
+        <td class="r num">${nf(d.cons, 1)} m³</td><td class="r num">${d.dtH > 0 ? nf(d.hielo, 1) + ' m³' : '—'}</td><td class="r num" style="color:${d.prod - d.cons - d.hielo >= 0 ? 'var(--ok)' : 'var(--bad)'}">${d.prod - d.cons - d.hielo >= 0 ? '+' : ''}${nf(d.prod - d.cons - d.hielo, 1)} m³</td>
         <td class="r num">${nf(d.noCont, 1)} m³</td><td class="r num">${d.muestras.length}</td></tr>`).join('')}</tbody></table></div></div>
     <div class="card c12"><h3>Últimas muestras</h3><div class="hint">Lecturas inicial y final de cada caudalímetro, con el caudal resultante</div>
-      <div class="scroll"><table class="tbl"><thead><tr><th>Muestra</th><th>Módulos</th><th class="r">Ósmosis: lecturas</th><th class="r">Tiempo</th><th class="r">Caudal</th><th class="r">Esperado</th><th class="r">Consumo: lecturas</th><th class="r">Caudal</th><th class="r">Agua en pozos</th></tr></thead>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Muestra</th><th>Módulos</th><th class="r">Ósmosis: lecturas</th><th class="r">Tiempo</th><th class="r">Caudal</th><th class="r">Esperado</th><th class="r">Congelado: lecturas</th><th class="r">Caudal</th><th class="r">Hielo: lecturas</th><th class="r">Caudal</th><th class="r">Agua en pozos</th></tr></thead>
       <tbody>${L.slice(-20).reverse().map(x => `<tr><td><b>${fh(x.t)}</b><div style="font-size:11.5px;color:var(--muted)">${esc(x.numero)}</div></td>
         <td style="font-size:12px">${P.modulos.map(m => `${esc(m.nombre)}: ${esc(x.est[m.id] || '—')}`).join('<br>')}</td>
         <td class="r num" style="font-size:12.5px">${nf(x.o.li, 1)} → ${nf(x.o.lf, 1)}<br><span style="color:var(--muted)">${hh(x.o.ti)}–${hh(x.o.tf)}</span></td><td class="r num">${nf(x.o.dt * 60, 0)} min</td>
         <td class="r num"><b>${nf(x.o.q, 1)}</b></td><td class="r">${Number.isFinite(x.ef) ? `<span class="st ${nivelEf(x.ef, P)}">${nf(x.esp, 1)} · ${nf(x.ef * 100, 0)} %</span>` : '—'}</td>
         <td class="r num" style="font-size:12.5px">${nf(x.c.li, 1)} → ${nf(x.c.lf, 1)}<br><span style="color:var(--muted)">${hh(x.c.ti)}–${hh(x.c.tf)}</span></td><td class="r num"><b>${nf(x.c.q, 1)}</b></td>
+        <td class="r num" style="font-size:12.5px">${Number.isFinite(x.h.li) ? `${nf(x.h.li, 1)} → ${nf(x.h.lf, 1)}<br><span style="color:var(--muted)">${hh(x.h.ti)}–${hh(x.h.tf)}</span>` : '—'}</td><td class="r num"><b>${nf(x.h.q, 1)}</b></td>
         <td class="r num">${nf(x.stock, 0)} m³</td></tr>`).join('')}</tbody></table></div></div>
   </div>`;
   $('#sPer').querySelectorAll('button').forEach(b => b.onclick = () => { ST.periodo = Number(b.dataset.p); render(); });
@@ -1088,14 +1141,25 @@ function vistaAnalisis(v, C) {
     options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false }, tooltip: { callbacks: { title: (t) => fh(t[0].label), label: (t) => ` ${t.dataset.label}: ${nf(t.raw, 1)} m³/h` } } },
       scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, callback: tick } }, y: { beginAtZero: true, suggestedMax: 30, grid, title: { display: true, text: 'm³/h' } } } } }));
-  const lab = [...new Set([...To.map(x => x.tb), ...Tc.map(x => x.tb)])].sort((a, b) => a - b);
+  const lab = [...new Set([...To.map(x => x.tb), ...Tc.map(x => x.tb), ...Th.map(x => x.tb)])].sort((a, b) => a - b);
   const en = (T, t) => { const x = T.find(z => z.ta < t && z.tb >= t); return x ? x.q : null; };
   CH.push(new Chart($('#gC'), { type: 'line', data: { labels: lab, datasets: [
       { label: 'Producción', data: lab.map(t => en(To, t)), borderColor: '#2BA6A0', backgroundColor: '#2BA6A022', fill: true, pointRadius: 0, borderWidth: 2, tension: 0.25, spanGaps: true },
-      { label: 'Consumo', data: lab.map(t => en(Tc, t)), borderColor: '#1D2E40', pointRadius: 0, borderWidth: 2, tension: 0.25, spanGaps: true }] },
+      { label: 'Consumo congelado', data: lab.map(t => en(Tc, t)), borderColor: '#1D2E40', pointRadius: 0, borderWidth: 2, tension: 0.25, spanGaps: true },
+      { label: 'Consumo planta de hielo', data: lab.map(t => en(Th, t)), borderColor: '#3B8FD9', pointRadius: 0, borderWidth: 2, tension: 0.25, spanGaps: true }] },
     options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false }, tooltip: { callbacks: { title: (t) => fh(t[0].label), label: (t) => ` ${t.dataset.label}: ${nf(t.raw, 1)} m³/h` } } },
       scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, callback: tick } }, y: { beginAtZero: true, grid, title: { display: true, text: 'm³/h' } } } } }));
+  const etqH = { id: 'etqH', afterDatasetsDraw(ch) { const g = ch.ctx, m0 = ch.getDatasetMeta(0), m1 = ch.getDatasetMeta(1);
+    g.save(); g.font = '600 11px "Segoe UI",system-ui,sans-serif'; g.fillStyle = '#2B6CB0'; g.textAlign = 'center';
+    D.forEach((d, i) => { const tot = d.cons + d.hielo; if (!(d.dtH > 0) || !(tot > 0)) return; const b = m1.data[i] || m0.data[i]; if (b) g.fillText(nf(d.hielo / tot * 100, 0) + ' %', b.x, b.y - 5); });
+    g.restore(); } };
+  CH.push(new Chart($('#gD'), { type: 'bar', plugins: [etqH], data: { labels: D.map(d => fdia(d.dia)), datasets: [
+      { label: 'Producción congelado', data: D.map(d => d.cons), backgroundColor: '#1D2E40', stack: 'c', borderRadius: 2, maxBarThickness: 34 },
+      { label: 'Planta de hielo', data: D.map(d => d.dtH > 0 ? d.hielo : null), backgroundColor: '#3B8FD9', stack: 'c', borderRadius: 2, maxBarThickness: 34 }] },
+    options: { maintainAspectRatio: false, layout: { padding: { top: 18 } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (t) => ` ${t.dataset.label}: ${nf(t.raw, 1)} m³`, footer: (t) => { const d = D[t[0].dataIndex]; return `Total ${nf(d.cons + d.hielo, 1)} m³${d.completo ? '' : ' (día parcial)'}`; } } } },
+      scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, grid, title: { display: true, text: 'm³' } } } } }));
 }
 
 // ---------- PARÁMETROS ----------
@@ -1145,7 +1209,7 @@ function vistaParametros(v) {
 
 const hs = location.hash.slice(1); if (hs) ST.vista = hs;
 if (PUB) { document.title = 'Estado del agua · Planta Paita';
-  $('#hd .ico').outerHTML = `<div class="logo"><img src="${LOGO}" alt="Santa Mónica Fishing"></div>`; $('#hd .sub').textContent = 'Pozos, producción de ósmosis y consumo de producción congelado · se actualiza con cada muestra'; }
+  $('#hd .ico').outerHTML = `<div class="logo"><img src="${LOGO}" alt="Santa Mónica Fishing"></div>`; $('#hd .sub').textContent = 'Pozos, producción de ósmosis y consumos de congelado y planta de hielo · se actualiza con cada muestra'; }
 try { await cargar(); } catch (e) { $('#view').innerHTML = `<div class="aviso bad">No se pudo leer: ${esc(e.code || e.message)}</div>`; throw e; }
 render();
 if (PUB) {

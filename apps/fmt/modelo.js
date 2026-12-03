@@ -464,7 +464,7 @@ export function pilotos() {
     }
   };
 
-  // R-303: niveles de pozos, producción de ósmosis y consumo de producción congelado (alimenta Agua de planta).
+  // R-303: niveles de pozos, producción de ósmosis y consumos de producción congelado y planta de hielo (alimenta Agua de planta).
   // Ids fijos (core/agua.js → R303): el aplicativo los lee. Volumen = altura medida con la regla × área del pozo.
   const cid = (id, etiqueta, tipo, extra) => ({ ...c(etiqueta, tipo, extra), id });
   // caudalímetro mecánico: lectura y hora inicial / final, con volumen, tiempo y caudal calculados
@@ -480,7 +480,7 @@ export function pilotos() {
   const r303 = {
     codigo: 'R-303',
     def: {
-      ...defVacia('Control de agua — Pozos, producción de ósmosis y consumo de producción congelado'),
+      ...defVacia('Control de agua — Pozos, producción de ósmosis y consumos (congelado y planta de hielo)'),
       frecuencia: 'Cada 2 horas',
       datosGenerales: { turno: true, hora: true },
       secciones: [
@@ -493,7 +493,8 @@ export function pilotos() {
           ...medidor(R303.medidor.o),
           cid(R303.destino, 'Ósmosis abastece a', 'seleccion', { requerido: true, opciones: DESTINOS })
         ] },
-        { id: 'r303c', tipo: 'campos', titulo: 'Consumo de producción congelado', columnas: 2, campos: medidor(R303.medidor.c) }
+        { id: 'r303c', tipo: 'campos', titulo: 'Consumo de producción congelado', columnas: 2, campos: medidor(R303.medidor.c) },
+        { id: 'r303h', tipo: 'campos', titulo: 'Consumo de planta de hielo', columnas: 2, campos: medidor(R303.medidor.h) }
       ],
       firmas: [{ nombre: 'Técnico', modo: 'usuario' }, FA]
     }
