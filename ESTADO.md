@@ -381,6 +381,9 @@ Ver **REDISENO.md** (archivo de continuación: qué está hecho, qué falta y c�
 común, Administración, Equipos, Plan, Informes, Formatos, Agua y Materiales. Hechos también Costos (falta verlo con datos reales y su PDF) y la plantilla. Congelamiento va por fases y se queda oscuro con el tema de la portada (`apps/cong/tema.css`): fases 1 (base) y 2 (gráficas) hechas; falta el detalle (fase 3).
 
 ## Bitácora
+- 2026-12-03: Agua 3D — etiquetas sin tapar equipos: el caudalímetro de hielo pasa a la izquierda del llenado del Pozo 1; las
+  etiquetas de los módulos van a la derecha del bastidor y las de los caudalímetros de ósmosis y hielo debajo; `cascada` evita
+  también los puntos de los otros equipos (las de pozos quedan sobre el agua). Mismo criterio en la imagen/PDF.
 - 2026-12-03: Agua — la planta de hielo toma agua del **Pozo 1** (parámetro `pozoHielo`, editable en Parámetros): el ramal sale por
   el frente del Pozo 1 y corre delante de todo hasta la caseta (adelante a la derecha), con el caudalímetro a mitad de recorrido.
   Trasvase: lo que baja el Pozo 1 por ese consumo no se toma como trasvase. Visor 3D con OrbitControls (three r128, jsDelivr):

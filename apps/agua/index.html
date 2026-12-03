@@ -611,19 +611,24 @@ async function reporte(C) {
   return cv;
 }
 
-// Etiquetas en cascada: cada etiqueta parte sobre su punto; si choca con otra ya ubicada, sube hasta quedar libre.
-// Se ubican primero las más cercanas al frente (más abajo en pantalla). Devuelve la base (y) de cada etiqueta.
-function cascada(items, sep = 6, tope = 4) {
-  const puestos = [];
+// Etiquetas en cascada: cada etiqueta parte junto a su punto (arriba; a la derecha si lado='der'; abajo si lado='aba').
+// Si choca con otra etiqueta ya ubicada o tapa el punto de otro equipo, se corre (hacia arriba, o hacia abajo si va abajo)
+// hasta quedar libre. Se ubican primero las más cercanas al frente (más abajo en pantalla).
+function cascada(items, sep = 6, tope = 4, fondo = Infinity) {
+  const puestos = [], R = 9;
+  const puntos = items.filter(it => !it.poz).map(it => ({ it, x0: it.x - R, x1: it.x + R, y0: it.y - R, y1: it.y + R }));
   const rect = (it, cx, base) => ({ x0: cx - it.w / 2, x1: cx + it.w / 2, y0: base - it.h, y1: base });
-  const choca = (r) => puestos.find(o => r.x0 < o.x1 + sep && r.x1 > o.x0 - sep && r.y0 < o.y1 + sep && r.y1 > o.y0 - sep);
+  const toca = (r, o) => r.x0 < o.x1 + sep && r.x1 > o.x0 - sep && r.y0 < o.y1 + sep && r.y1 > o.y0 - sep;
+  const choca = (it, r) => puestos.find(o => toca(r, o)) || (!it.poz && puntos.find(o => o.it !== it && toca(r, o)));
+  const arriba = (it, cx, base) => { let c; for (let k = 0; k < 40 && (c = choca(it, rect(it, cx, base))); k++) base = c.y0 - sep; return base; };
+  const abajo = (it, cx, base) => { let c; for (let k = 0; k < 40 && (c = choca(it, rect(it, cx, base))); k++) base = c.y1 + sep + it.h; return base; };
   [...items].sort((a, b) => b.y - a.y).forEach(it => {
     const cx = it.x + (it.lado === 'der' ? it.w / 2 + 18 : 0);
-    let base = it.lado === 'der' ? it.y + it.h / 2 : it.y - 10, c;
-    for (let k = 0; k < 40 && (c = choca(rect(it, cx, base))); k++) base = c.y0 - sep;
-    if (base - it.h < tope) {   // sin espacio arriba: debajo de su punto
-      base = it.y + 10 + it.h;
-      for (let k = 0; k < 40 && (c = choca(rect(it, cx, base))); k++) base = c.y1 + sep + it.h;
+    let base;
+    if (it.lado === 'aba') { base = abajo(it, cx, it.y + 12 + it.h); if (base > fondo - 2) base = arriba(it, cx, it.y - 10); }
+    else {
+      base = arriba(it, cx, it.lado === 'der' ? it.y + it.h / 2 : it.y - 10);
+      if (base - it.h < tope) base = abajo(it, cx, it.y + 10 + it.h);   // sin espacio arriba: debajo de su punto
     }
     it.cx = cx; it.base = base; puestos.push(rect(it, cx, base));
   });
@@ -802,7 +807,7 @@ function escena3D(box, P) {
   // salida a producción congelado: desde el Pozo 2 por el fondo, directo a la nave (no toca la ósmosis)
   const zC = pos.p2[1] - p1.ancho / 2 + 0.9, yC = p1.alto + 0.65, xNave = xDer + 16.5;
   const zHL = zH + 3.4, yHL = 0.45, xS = pos.p1[0] - 0.5, xHi = xDer + 14, zHi = zHL;   // ramal Pozo 1 → planta de hielo
-  const xMH = (xS + xHi - 2.7) / 2;
+  const xMH = pos.p1[0] + 1.0;   // a la izquierda del llenado del Pozo 1: lejos del caudalímetro de ósmosis
   const TUB = {
     m1: tubo([[xM, 1.2, MOD.m1.g.position.z], [xCol, yT, MOD.m1.g.position.z], [xCol, yT, MOD.m2.g.position.z]], 0x2a78d6),
     m2: tubo([[xM, 1.2, MOD.m2.g.position.z], [xCol, yT, MOD.m2.g.position.z]], 0xeb6834),
@@ -848,7 +853,7 @@ function escena3D(box, P) {
     const caja = cil(0.42, 0.18, acero, 32); caja.rotation.x = Math.PI / 2; caja.position.y = 0.92; g.add(caja);
     const cara = new T.Mesh(new T.CircleGeometry(0.36, 40), new T.MeshBasicMaterial({ color: 0xffffff })); cara.position.set(0, 0.92, 0.095); g.add(cara);
     const ag = new T.Mesh(new T.BoxGeometry(0.035, 0.3, 0.02), new T.MeshBasicMaterial({ color: 0x3b8fd9 })); ag.geometry.translate(0, 0.12, 0); ag.position.set(0, 0.92, 0.11); g.add(ag);
-    MED.h = { g, ag, ancla: new T.Vector3(xMH, yHL + 1.15, zHL) };
+    MED.h = { g, ag, ancla: new T.Vector3(xMH, yHL - 0.2, zHL + 0.2) };   // la etiqueta va debajo, sin tapar el dial
   }
   // producción congelado
   const nave = new T.Group(); nave.position.set(xNave, 0, zC); sc.add(nave);
@@ -874,15 +879,18 @@ function escena3D(box, P) {
   // etiquetas
   const tag = (cls) => { const d = document.createElement('div'); d.className = 'tag ' + cls; box.appendChild(d); return d; };
   const guias = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); guias.setAttribute('class', 'guias'); box.appendChild(guias);
-  Object.values(POZ).forEach(z => z.tag = tag(''));
+  Object.values(POZ).forEach(z => z.tag = tag('poz'));
   Object.values(MOD).forEach(z => z.tag = tag('mod'));
   const tMedO = tag('med'), tMedC = tag('med co'), tCons = tag('cons'), tMedH = tag('med co'), tHielo = tag('cons');
   const puntoPozo = (z) => new T.Vector3(z.g.position.x, z.p.alto * 0.5, z.g.position.z + (z.p.id === 'p1' ? 0 : -z.dz / 2 + 0.9));
+  // módulo: punto en el extremo derecho del bastidor (la etiqueta va a su derecha, sin tapar otro módulo)
+  const puntoMod = (z) => new T.Vector3(z.g.position.x + 3.1, 1.7, z.g.position.z);
+  MED.o.bajo = new T.Vector3(xMed, yT - 0.25, zH + 0.3);
   const anclas = () => [
     ...Object.values(POZ).map(z => [z.tag, puntoPozo(z)]),
-    ...Object.values(MOD).map(z => [z.tag, new T.Vector3(z.g.position.x + 1.2, 2.3, z.g.position.z)]),
-    [tMedO, MED.o.ancla, 'der'], [tMedC, MED.c.ancla], [tCons, new T.Vector3(nave.position.x, 4.4, nave.position.z)],
-    [tMedH, MED.h.ancla], [tHielo, new T.Vector3(hielo.position.x, 3.9, hielo.position.z)]
+    ...Object.values(MOD).map(z => [z.tag, puntoMod(z), 'der']),
+    [tMedO, MED.o.bajo, 'aba'], [tMedC, MED.c.ancla], [tCons, new T.Vector3(nave.position.x, 4.4, nave.position.z)],
+    [tMedH, MED.h.ancla, 'aba'], [tHielo, new T.Vector3(hielo.position.x, 3.9, hielo.position.z)]
   ];
   anclas().forEach(([el, p]) => { el.classList.add('clic'); el.title = 'Acercar'; el.onclick = () => enfocar(p); });
 
@@ -980,8 +988,8 @@ function escena3D(box, P) {
     if (!vivo) return;
     tAhora = (now - t0) / 1000; paso(tAhora); ren.render(sc, cam);
     const its = anclas().map(([el, p, lado]) => { const q = p.clone().project(cam); el.style.display = q.z < 1 && Math.abs(q.x) < 1.04 && Math.abs(q.y) < 1.04 ? '' : 'none';
-      return { el, lado, x: (q.x + 1) / 2 * W(), y: (1 - q.y) / 2 * H(), w: el.offsetWidth, h: el.offsetHeight }; }).filter(i => i.w);
-    cascada(its);
+      return { el, lado, poz: el.classList.contains('poz'), x: (q.x + 1) / 2 * W(), y: (1 - q.y) / 2 * H(), w: el.offsetWidth, h: el.offsetHeight }; }).filter(i => i.w);
+    cascada(its, 6, 4, H());
     let lin = '';
     its.forEach(i => { i.el.style.left = i.cx + 'px'; i.el.style.top = i.base + 'px';
       const [bx, by] = bordeGuia(i);
@@ -1029,24 +1037,24 @@ function escena3D(box, P) {
       const F = (k) => ({ t: `700 ${11.5 * s}px`, g: `800 ${16 * s}px`, n: `600 ${10.5 * s}px` })[k] + ' "Segoe UI", system-ui, sans-serif';
       const NAVY = '#1D3A5F', cajas = [];
       // lineas: [texto, 'g' (cifra grande) | 'n' (normal)]
-      const caja = (p, titulo, lineas, led, lado) => {
+      const caja = (p, titulo, lineas, led, lado, poz) => {
         const q = p.clone().project(cam);
         g.font = F('t'); let an = g.measureText(titulo).width + (led ? 18 * s : 0);
         lineas.forEach(([l, k]) => { g.font = F(k); an = Math.max(an, g.measureText(l).width); });
         const alto = 20 * s + lineas.reduce((a, [, k]) => a + (k === 'g' ? 20 : 14) * s, 0) + (lineas.length ? 6 * s : 0);
-        cajas.push({ x: (q.x + 1) / 2 * w, y: (1 - q.y) / 2 * h, w: an + 20 * s, h: alto, titulo, lineas, led, lado });
+        cajas.push({ x: (q.x + 1) / 2 * w, y: (1 - q.y) / 2 * h, w: an + 20 * s, h: alto, titulo, lineas, led, lado, poz });
       };
       if (ULT) {
         const x = ULT.x;
         P.pozos.forEach(p => { const z = POZ[p.id], d = x.pozos[p.id];
-          caja(puntoPozo(z), p.nombre, d ? [[`${nf(d.vol, 0)} m³`, 'g'], [`de ${nf(capacidad(p), 0)} m³ · ${nf(d.pct * 100, 0)} %`, 'n']] : [['sin lectura', 'n']]); });
-        P.modulos.forEach(m => caja(new T.Vector3(MOD[m.id].g.position.x + 1.2, 2.3, MOD[m.id].g.position.z), m.nombre, [[x.est[m.id] || '—', 'n']], COLOR_EST[x.est[m.id]] || '#9AA8B6'));
-        caja(MED.o.ancla, 'Caudalímetro ósmosis', [[`${nf(ULT.prod, 1)} m³/h`, 'g']], null, 'der');
+          caja(puntoPozo(z), p.nombre, d ? [[`${nf(d.vol, 0)} m³`, 'g'], [`de ${nf(capacidad(p), 0)} m³ · ${nf(d.pct * 100, 0)} %`, 'n']] : [['sin lectura', 'n']], null, null, true); });
+        P.modulos.forEach(m => caja(puntoMod(MOD[m.id]), m.nombre, [[x.est[m.id] || '—', 'n']], COLOR_EST[x.est[m.id]] || '#9AA8B6', 'der'));
+        caja(MED.o.bajo, 'Caudalímetro ósmosis', [[`${nf(ULT.prod, 1)} m³/h`, 'g']], null, 'aba');
         caja(MED.c.ancla, 'Caudalímetro congelado', [[`${nf(ULT.cons, 1)} m³/h`, 'g']]);
         caja(new T.Vector3(nave.position.x, 4.4, nave.position.z), 'Producción congelado', [[`${nf(ULT.cons, 1)} m³/h`, 'g']]);
         caja(new T.Vector3(hielo.position.x, 3.9, hielo.position.z), 'Planta de hielo', [[ULT.hayH ? `${nf(ULT.hielo, 1)} m³/h` : 'sin lectura', ULT.hayH ? 'g' : 'n']]);
       }
-      cascada(cajas, 6 * s, 6 * s).forEach(c => {
+      cascada(cajas, 6 * s, 6 * s, h).forEach(c => {
         const x0 = c.cx - c.w / 2, y0 = c.base - c.h, rr = 7 * s, [bx, by] = bordeGuia(c);
         g.strokeStyle = NAVY; g.lineWidth = 1.4 * s;
         if (Math.hypot(bx - c.x, by - c.y) > 6 * s) { g.beginPath(); g.moveTo(bx, by); g.lineTo(c.x, c.y); g.stroke(); }
