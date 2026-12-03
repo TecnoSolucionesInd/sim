@@ -381,6 +381,11 @@ Ver **REDISENO.md** (archivo de continuación: qué está hecho, qué falta y c�
 común, Administración, Equipos, Plan, Informes, Formatos, Agua y Materiales. Hechos también Costos (falta verlo con datos reales y su PDF) y la plantilla. Congelamiento va por fases y se queda oscuro con el tema de la portada (`apps/cong/tema.css`): fases 1 (base) y 2 (gráficas) hechas; falta el detalle (fase 3).
 
 ## Bitácora
+- 2026-12-03: Agua — la planta de hielo toma agua del **Pozo 1** (parámetro `pozoHielo`, editable en Parámetros): el ramal sale por
+  el frente del Pozo 1 y corre delante de todo hasta la caseta (adelante a la derecha), con el caudalímetro a mitad de recorrido.
+  Trasvase: lo que baja el Pozo 1 por ese consumo no se toma como trasvase. Visor 3D con OrbitControls (three r128, jsDelivr):
+  girar, desplazar (clic derecho / dos dedos), acercar con inercia; clic en una etiqueta acerca al equipo; botón Etiquetas;
+  etiquetas fuera de cuadro se ocultan y se atenúan mientras se mueve la cámara. `ver.py` sirve OrbitControls desde SIM_LIBS.
 - 2026-12-03: **Agua — consumo de planta de hielo.** R-303 (formato predefinido) con sección nueva "Consumo de planta de hielo"
   (caudalímetro mecánico, ids `hTi hLi hTf hLf hV hD hQ` en `core/agua.js`, también en la vista pública). Para usarla: Plantillas →
   R-303 → "Reemplazar con el formato predefinido" → emitir nueva revisión. Agua de planta: el hielo sale de los pozos (ramal antes del

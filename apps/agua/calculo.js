@@ -85,17 +85,19 @@ export function lecturaEn(pts, t) {
   return pts[pts.length - 1][1];
 }
 
-// Trasvase manual: el pozo de producción (del que salen los consumos) es el único que abastece;
+// Trasvase manual: el pozo de producción (del que sale el agua a producción congelado) es el único que abastece;
 // cuando baja mucho se bombea a mano desde los otros pozos. Se reconoce porque, entre dos muestras, ese pozo sube
 // más de lo que pudo entrar por ósmosis (aunque entrara toda) y los otros pozos bajan o quedan casi vacíos.
-export function trasvase(a, b, prod, cons, P) {
+export function trasvase(a, b, prod, cons, P, hielo = 0) {
+  const idH = P.pozoHielo || 'p1';
   const idP = P.pozoProduccion || 'p2', pp = P.pozos.find(p => p.id === idP);
   if (!pp || !a.pozos[idP] || !b.pozos[idP]) return null;
   const otros = P.pozos.filter(p => p.id !== idP && a.pozos[p.id] && b.pozos[p.id]);
   if (!otros.length) return null;
   const sube = b.pozos[idP].vol - a.pozos[idP].vol;
-  const exceso = sube + (ok(cons) ? cons : 0) - Math.max(0, ok(prod) ? prod : 0);   // lo que entró al pozo de producción sin venir de la ósmosis
-  const bajan = otros.map(p => ({ id: p.id, nombre: p.nombre, baja: a.pozos[p.id].vol - b.pozos[p.id].vol, queda: b.pozos[p.id].vol, vacio: b.pozos[p.id].pct <= 0.1 }));
+  const exceso = sube + (ok(cons) ? cons : 0) + (idH === idP && ok(hielo) ? hielo : 0) - Math.max(0, ok(prod) ? prod : 0);   // lo que entró al pozo de producción sin venir de la ósmosis
+  // lo que baja el pozo que abastece a planta de hielo por ese consumo no es trasvase
+  const bajan = otros.map(p => ({ id: p.id, nombre: p.nombre, baja: a.pozos[p.id].vol - b.pozos[p.id].vol - (p.id === idH && ok(hielo) ? hielo : 0), queda: b.pozos[p.id].vol, vacio: b.pozos[p.id].pct <= 0.1 }));
   const totalBaja = suma(bajan, x => Math.max(0, x.baja));
   const umbral = Math.max(3, capacidad(pp) * 0.03);
   // debe SUBIR de verdad: si solo baja menos de lo esperado no se considera trasvase
@@ -118,7 +120,7 @@ export function analisis(L, P) {
     let hielo = 0;
     if (b.t > h0) { const ha = lecturaEn(ph, a.t), hb = lecturaEn(ph, b.t); if (ha == null || hb == null) continue; hielo = hb - ha; }
     const prod = pb - pa, cons = cb - ca, dS = b.stock - a.stock, sale = cons + hielo;
-    const tras = trasvase(a, b, prod, sale, P);
+    const tras = trasvase(a, b, prod, cons, P, hielo);
     // con trasvase manual no se cuenta como diferencia: el agua viene de los otros pozos, no de los caudalímetros
     bal.push({ a, b, dt, prod, cons, hielo, dS, noCont: tras ? 0 : prod - sale - dS, noContBruto: prod - sale - dS, tras, dia: isoDia(b.d) });
   }

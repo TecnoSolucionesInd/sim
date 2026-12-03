@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agua de planta · SIM</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -80,6 +81,8 @@ input[type=number],input[type=text]{font:inherit;font-size:13px;border:1px solid
 .hmi{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
 .scene{position:relative;height:560px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);box-shadow:var(--sh);
   background:linear-gradient(180deg,#F1F3F6 0%,#E4E8EC 45%,#E4E8EC 100%)}
+.scene .tag.clic{pointer-events:auto;cursor:zoom-in}.scene.mov .tag,.scene.mov .guias{opacity:.3}
+.scene.sinTag .tag,.scene.sinTag .guias{opacity:0!important;pointer-events:none!important}
 .scene .guias{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .scene .guias line{stroke:#1D3A5F;stroke-width:1.3}
 .scene .guias circle{fill:#fff;stroke:#1D3A5F;stroke-width:1.4}
@@ -434,8 +437,8 @@ function vistaHMI(v, C) {
   <div class="mim" id="mim"></div>
   <div class="hmi">
     <div>
-      <div class="scene" id="scene"><div class="vivo" id="sVivo"><i></i><span>En vivo</span></div><div class="hud">Arrastre para girar · rueda o pellizco para acercar</div>
-        <div class="vw"><button data-cam="iso" class="on">3D</button><button data-cam="frente">Frente</button><button data-cam="planta">Planta</button></div></div>
+      <div class="scene" id="scene"><div class="vivo" id="sVivo"><i></i><span>En vivo</span></div><div class="hud">Arrastrar: girar · clic derecho o dos dedos: desplazar · rueda o pellizco: acercar · clic en una etiqueta: ir al equipo</div>
+        <div class="vw"><button data-cam="iso" class="on">3D</button><button data-cam="frente">Frente</button><button data-cam="planta">Planta</button><button id="bTag" class="on" title="Mostrar u ocultar etiquetas">Etiquetas</button></div></div>
       <div class="play">
         <button class="btn" id="pPlay"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg><span>Reproducir</span></button>
         <input type="range" id="pRng" min="0" max="${L.length - 1}" value="${ST.idx}" aria-label="Muestra">
@@ -457,7 +460,7 @@ function vistaHMI(v, C) {
     const orden = ['p3', 'p1', 'p2'].map(id => P.pozos.find(p => p.id === id)).filter(Boolean);
     const tanques = (orden.length === P.pozos.length ? orden : P.pozos).map(p => {
       const z = x.pozos[p.id], entra = E.prod > 0 && (a3 ? p.id === 'p3' : p.id !== 'p3');
-      return `<div class="tk ${entra ? 'in' : ''}"><div class="tk-h"><b>${esc(p.nombre)}</b>${entra ? '<span class="en">▲ Llenando</span>' : p.id === sale ? '<span class="sa">A producción ▶</span>' : ''}</div>
+      return `<div class="tk ${entra ? 'in' : ''}"><div class="tk-h"><b>${esc(p.nombre)}</b>${entra ? '<span class="en">▲ Llenando</span>' : p.id === sale ? '<span class="sa">A producción ▶</span>' : p.id === (P.pozoHielo || 'p1') && E.hielo > 0 ? '<span class="sa">A planta de hielo ▶</span>' : ''}</div>
         <div class="tk-v"><i data-k="tk${p.id}" data-h="${z ? Math.max(0, Math.min(100, z.pct * 100)).toFixed(1) : 0}"></i><u></u></div>
         <div class="tk-d"><div class="p num">${z ? nf(z.pct * 100, 0) : '—'}<small>%</small></div><div class="m num">${z ? nf(z.vol, 0) : '—'} m³</div><div class="c num">de ${nf(capacidad(p), 0)}&nbsp;m³${z ? ` · ${nf(z.h, 2)}&nbsp;m` : ''}</div></div></div>`; }).join('');
     $('#mim').innerHTML = `
@@ -512,6 +515,7 @@ function vistaHMI(v, C) {
     tim = setInterval(() => { const n = Number(rng.value) + 1; if (n > L.length - 1) { clearInterval(tim); tim = null; lbl().textContent = 'Reproducir'; return; } rng.value = n; aplicar(n); }, 700);
   };
   v.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { ESC.camara(b.dataset.cam); v.querySelectorAll('[data-cam]').forEach(o => o.classList.toggle('on', o === b)); });
+  $('#bTag').onclick = () => { const s = $('#scene'), off = s.classList.toggle('sinTag'); $('#bTag').classList.toggle('on', !off); };
   ESC.alParar = () => { if (tim) clearInterval(tim); };
   $('#bPng').onclick = async () => { const cv = await reporte(C); descargar(cv.toDataURL('image/png'), nombreArchivo('png')); };
   $('#bPdf').onclick = async () => {
@@ -636,7 +640,8 @@ function bordeGuia(i) {
 // Planta (vista desde arriba, el frente es +z): Pozo 3 a la izquierda; Pozo 2 (atrás) y Pozo 1 (adelante) juntos a su derecha;
 // módulos 1 y 2 a la derecha. Ósmosis → caudalímetro de ósmosis → reparto por el frente al Pozo 1 (1 y 2) o al Pozo 3.
 // Salida a producción congelado desde el Pozo 2, por el fondo, con su caudalímetro y directo a la nave; antes del caudalímetro
-// de congelado sale el ramal a la planta de hielo (atrás), con su propio caudalímetro.
+// la planta de hielo toma su agua del Pozo 1: sale por el frente, corre delante de todo hacia la derecha, con su caudalímetro,
+// hasta la caseta de planta de hielo (adelante a la derecha).
 const COLOR_EST = { Produciendo: '#3DDC6A', Retrolavado: '#F2B234', Parado: '#E5484D' };
 function escena3D(box, P) {
   const T = window.THREE;
@@ -796,7 +801,8 @@ function escena3D(box, P) {
   const sube = (x, zf, Hh) => [[x, yT, zf + 0.7], [x, Hh + 0.25, zf + 0.7], [x, Hh + 0.25, zf - e - 0.9], [x, Hh - 0.25, zf - e - 0.9]];
   // salida a producción congelado: desde el Pozo 2 por el fondo, directo a la nave (no toca la ósmosis)
   const zC = pos.p2[1] - p1.ancho / 2 + 0.9, yC = p1.alto + 0.65, xNave = xDer + 16.5;
-  const xTe = xDer + 2.4, zHi = zC - 7, xHi = xDer + 9.5;   // ramal a planta de hielo
+  const zHL = zH + 3.4, yHL = 0.45, xS = pos.p1[0] - 0.5, xHi = xDer + 14, zHi = zHL;   // ramal Pozo 1 → planta de hielo
+  const xMH = (xS + xHi - 2.7) / 2;
   const TUB = {
     m1: tubo([[xM, 1.2, MOD.m1.g.position.z], [xCol, yT, MOD.m1.g.position.z], [xCol, yT, MOD.m2.g.position.z]], 0x2a78d6),
     m2: tubo([[xM, 1.2, MOD.m2.g.position.z], [xCol, yT, MOD.m2.g.position.z]], 0xeb6834),
@@ -805,7 +811,7 @@ function escena3D(box, P) {
     a12: tubo([[xR2, yT, zH], ...sube(xR2, zF2, p2.alto)], 0x1fa38a),
     a3: tubo([[xR2, yT, zH], [xR3, yT, zH], ...sube(xR3, zF3, p3.alto)], 0x9aa8b6),
     cons: tubo([[xDer - e - 0.9, p1.alto - 0.35, zC], [xDer - e - 0.9, yC, zC], [xDer + 1.4, yC, zC], [xNave - 3.1, yC, zC]], 0, 0.2, acero),
-    hielo: tubo([[xTe, yC, zC], [xTe, yC, zHi], [xHi - 2.7, yC, zHi]], 0, 0.16, acero)
+    hielo: tubo([[xS, yHL, zF2 - 0.1], [xS, yHL, zHL], [xHi - 2.7, yHL, zHL]], 0, 0.16, acero)
   };
   // caudalímetro de ósmosis (mecánico, con dial al frente)
   const MED = {};
@@ -834,15 +840,15 @@ function escena3D(box, P) {
     const pant = new T.Mesh(new T.PlaneGeometry(0.34, 0.22), new T.MeshStandardMaterial({ color: 0x67d88a, emissive: 0x3fbf66, emissiveIntensity: 0.6 })); pant.position.set(0, 0.92, 0.16); g.add(pant);
     MED.c = { g, ag: null, pant, ancla: new T.Vector3(xE, yC + 1.2, zC) };
   }
-  // caudalímetro de planta de hielo (mecánico, en el ramal que va hacia atrás)
+  // caudalímetro de planta de hielo (mecánico, a mitad del recorrido por el frente)
   {
-    const zM = zC - 3.4, g = new T.Group(); g.position.set(xTe, yC, zM); g.rotation.y = Math.PI / 2; sc.add(g);
+    const g = new T.Group(); g.position.set(xMH, yHL, zHL); sc.add(g);
     const cuerpo = cil(0.26, 0.75, acero, 20); cuerpo.rotation.z = Math.PI / 2; g.add(cuerpo);
     const cuello = cil(0.07, 0.45, acero, 10); cuello.position.y = 0.45; g.add(cuello);
     const caja = cil(0.42, 0.18, acero, 32); caja.rotation.x = Math.PI / 2; caja.position.y = 0.92; g.add(caja);
     const cara = new T.Mesh(new T.CircleGeometry(0.36, 40), new T.MeshBasicMaterial({ color: 0xffffff })); cara.position.set(0, 0.92, 0.095); g.add(cara);
     const ag = new T.Mesh(new T.BoxGeometry(0.035, 0.3, 0.02), new T.MeshBasicMaterial({ color: 0x3b8fd9 })); ag.geometry.translate(0, 0.12, 0); ag.position.set(0, 0.92, 0.11); g.add(ag);
-    MED.h = { g, ag, ancla: new T.Vector3(xTe, yC + 1.1, zM) };
+    MED.h = { g, ag, ancla: new T.Vector3(xMH, yHL + 1.15, zHL) };
   }
   // producción congelado
   const nave = new T.Group(); nave.position.set(xNave, 0, zC); sc.add(nave);
@@ -878,9 +884,10 @@ function escena3D(box, P) {
     [tMedO, MED.o.ancla, 'der'], [tMedC, MED.c.ancla], [tCons, new T.Vector3(nave.position.x, 4.4, nave.position.z)],
     [tMedH, MED.h.ancla], [tHielo, new T.Vector3(hielo.position.x, 3.9, hielo.position.z)]
   ];
+  anclas().forEach(([el, p]) => { el.classList.add('clic'); el.title = 'Acercar'; el.onclick = () => enfocar(p); });
 
   // cámara
-  const CAJA = { x0: pos.p3[0] - p3.ancho / 2 - e - 0.6, x1: xNave + 3.4, z0: Math.min(-bloque / 2 - e, zC - 3, zHi - 2.6) - 0.6, z1: zH + 0.6, y1: 4 };
+  const CAJA = { x0: pos.p3[0] - p3.ancho / 2 - e - 0.6, x1: Math.max(xNave + 3.4, xHi + 2.9), z0: Math.min(-bloque / 2 - e, zC - 3) - 0.6, z1: zHi + 2.9, y1: 4 };
   const tgt = new T.Vector3((CAJA.x0 + CAJA.x1) / 2, 0.6, (CAJA.z0 + CAJA.z1) / 2);
   // puntos que deben entrar en el cuadro: las esquinas de cada equipo y tubería
   const esquinas = [];
@@ -920,23 +927,34 @@ function escena3D(box, P) {
   let th = 0.22, ph = 0.92, rad = 50, eraVertical = false;
   let anim = null;
   const camara = (k) => { const V = vistas(), [a, b] = V[k] || V.iso; const r1 = encuadre(a, b); anim = { th0: th, ph0: ph, r0: rad, th1: a, ph1: b, r1, g0: tgt.clone(), g1: tgFin.clone(), t: 0 }; };
-  const poner = () => ubicar(th, ph, rad);
+  // Navegación con OrbitControls: arrastrar gira, clic derecho o dos dedos desplazan, rueda o pellizco acercan (con inercia).
+  const ctl = T.OrbitControls ? new T.OrbitControls(cam, ren.domElement) : null;
+  if (ctl) {
+    Object.assign(ctl, { enableDamping: true, dampingFactor: 0.09, rotateSpeed: 0.7, panSpeed: 0.9, zoomSpeed: 0.9, minDistance: 8, maxDistance: 170, maxPolarAngle: 1.47, screenSpacePanning: true });
+    ctl.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN };
+    ctl.addEventListener('start', () => { anim = null; box.classList.add('mov'); });
+    ctl.addEventListener('end', () => box.classList.remove('mov'));
+  }
+  const leer = () => { const o = cam.position.clone().sub(ctl.target); rad = o.length(); ph = Math.acos(Math.max(-1, Math.min(1, o.y / rad))); th = Math.atan2(o.x, o.z); tgt.copy(ctl.target); };
+  const poner = () => { ubicar(th, ph, rad); if (ctl) ctl.target.copy(tgt); };
+  // acercarse a un equipo (clic en su etiqueta)
+  const enfocar = (p, r = 20) => { anim = { th0: th, ph0: ph, r0: rad, th1: th, ph1: Math.min(ph, 1.05), r1: Math.min(rad, r), g0: tgt.clone(), g1: p.clone().setY(0.8), t: 0 }; };
   const cv = ren.domElement; let drag = null, pinch = null;
-  cv.addEventListener('pointerdown', (ev) => { drag = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); });
-  cv.addEventListener('pointermove', (ev) => { if (!drag || pinch) return; th -= (ev.clientX - drag.x) * 0.006; ph = Math.min(1.45, Math.max(0.04, ph - (ev.clientY - drag.y) * 0.005)); drag = { x: ev.clientX, y: ev.clientY }; anim = null; });
+  if (!ctl) cv.addEventListener('pointerdown', (ev) => { drag = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); });
+  if (!ctl) cv.addEventListener('pointermove', (ev) => { if (!drag || pinch) return; th -= (ev.clientX - drag.x) * 0.006; ph = Math.min(1.45, Math.max(0.04, ph - (ev.clientY - drag.y) * 0.005)); drag = { x: ev.clientX, y: ev.clientY }; anim = null; });
   cv.addEventListener('pointerup', () => drag = null);
-  cv.addEventListener('wheel', (ev) => { ev.preventDefault(); rad = Math.min(140, Math.max(16, rad * (1 + Math.sign(ev.deltaY) * 0.08))); anim = null; }, { passive: false });
-  cv.addEventListener('touchmove', (ev) => { if (ev.touches.length === 2) { const d = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY); if (pinch) rad = Math.min(140, Math.max(16, rad * pinch / d)); pinch = d; ev.preventDefault(); } }, { passive: false });
+  if (!ctl) cv.addEventListener('wheel', (ev) => { ev.preventDefault(); rad = Math.min(140, Math.max(16, rad * (1 + Math.sign(ev.deltaY) * 0.08))); anim = null; }, { passive: false });
+  if (!ctl) cv.addEventListener('touchmove', (ev) => { if (ev.touches.length === 2) { const d = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY); if (pinch) rad = Math.min(140, Math.max(16, rad * pinch / d)); pinch = d; ev.preventDefault(); } }, { passive: false });
   cv.addEventListener('touchend', () => pinch = null);
   const orientar = () => { if (vertical() !== eraVertical) { eraVertical = vertical(); [th, ph] = vistas().iso; anim = null; } };
-  const ro = new ResizeObserver(() => { ren.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); orientar(); rad = encuadre(th, ph); tgt.copy(tgFin); }); ro.observe(box);
-  cam.aspect = W() / H(); cam.updateProjectionMatrix(); orientar(); rad = encuadre(th, ph); tgt.copy(tgFin);
+  const ro = new ResizeObserver(() => { ren.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); orientar(); rad = encuadre(th, ph); tgt.copy(tgFin); anim = null; poner(); }); ro.observe(box);
+  cam.aspect = W() / H(); cam.updateProjectionMatrix(); orientar(); rad = encuadre(th, ph); tgt.copy(tgFin); poner();
 
   const m4 = new T.Matrix4(), qa = new T.Quaternion(), pa = new T.Vector3(), sa = new T.Vector3(), adelante = new T.Vector3(0, 0, 1);
   let vivo = true, t0 = performance.now(), tAhora = 0;
   const paso = (t) => {
     if (anim) { anim.t = Math.min(1, anim.t + 0.035); const s = anim.t * anim.t * (3 - 2 * anim.t); th = anim.th0 + (anim.th1 - anim.th0) * s; ph = anim.ph0 + (anim.ph1 - anim.ph0) * s; rad = anim.r0 + (anim.r1 - anim.r0) * s; tgt.lerpVectors(anim.g0, anim.g1, s); if (anim.t >= 1) anim = null; }
-    poner();
+    if (anim || !ctl) poner(); else { ctl.update(); leer(); }
     Object.values(POZ).forEach(z => {
       z.nivel += (z.meta - z.nivel) * 0.06;
       const h = Math.max(0.002, z.nivel);
@@ -961,7 +979,7 @@ function escena3D(box, P) {
   const loop = (now) => {
     if (!vivo) return;
     tAhora = (now - t0) / 1000; paso(tAhora); ren.render(sc, cam);
-    const its = anclas().map(([el, p, lado]) => { const q = p.clone().project(cam); el.style.display = q.z < 1 ? '' : 'none';
+    const its = anclas().map(([el, p, lado]) => { const q = p.clone().project(cam); el.style.display = q.z < 1 && Math.abs(q.x) < 1.04 && Math.abs(q.y) < 1.04 ? '' : 'none';
       return { el, lado, x: (q.x + 1) / 2 * W(), y: (1 - q.y) / 2 * H(), w: el.offsetWidth, h: el.offsetHeight }; }).filter(i => i.w);
     cascada(its);
     let lin = '';
@@ -989,7 +1007,7 @@ function escena3D(box, P) {
       TUB.m1.vel = x.est.m1 === 'Produciendo' ? vel(E.prod / 2) : 0; TUB.m2.vel = x.est.m2 === 'Produciendo' ? vel(E.prod / 2) : 0;
       TUB.col.vel = vel(E.prod); TUB.a12.vel = a3 ? 0 : vel(E.prod); TUB.a3.vel = a3 ? vel(E.prod) : 0;
       TUB.a12.mat.color.set(a3 ? 0x9aa8b6 : 0x1fa38a); TUB.a3.mat.color.set(a3 ? 0x1fa38a : 0x9aa8b6);
-      TUB.cons.vel = E.cons + E.hielo > 0 ? 0.05 + Math.min(1, (E.cons + E.hielo) / 40) * 0.3 : 0;
+      TUB.cons.vel = E.cons > 0 ? 0.05 + Math.min(1, E.cons / 40) * 0.3 : 0;
       TUB.hielo.vel = E.hielo > 0 ? 0.05 + Math.min(1, E.hielo / 15) * 0.3 : 0;
       tMedO.innerHTML = `<b>Caudalímetro ósmosis</b><div class="cu"><div class="big num">${nf(E.prod, 1)} m³/h</div>${nf(x.o.lf, 1)} m³</div>`;
       tMedC.innerHTML = `<b>Caudalímetro congelado</b><div class="cu"><div class="big num">${nf(E.cons, 1)} m³/h</div>${nf(x.c.lf, 1)} m³</div>`;
@@ -1045,7 +1063,7 @@ function escena3D(box, P) {
         c.lineas.forEach(([l, k]) => { const lh = (k === 'g' ? 20 : 14) * s; g.font = F(k); g.fillStyle = c.led ? '#DFE7EF' : k === 'g' ? '#13263D' : '#2B3A4A'; g.fillText(l, c.cx, yy + lh / 2); yy += lh; });
         g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       });
-      rad = radAnt; th = thAnt; ph = phAnt; anim = animAnt; tgt.copy(tgAnt); ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); ren.setSize(w0, h0); cam.aspect = w0 / h0; cam.updateProjectionMatrix(); Y1 = vertical() ? 0.8 : 0.62;
+      rad = radAnt; th = thAnt; ph = phAnt; anim = animAnt; tgt.copy(tgAnt); poner(); ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); ren.setSize(w0, h0); cam.aspect = w0 / h0; cam.updateProjectionMatrix(); Y1 = vertical() ? 0.8 : 0.62;
       return out;
     },
     parar() { vivo = false; ro.disconnect(); ren.dispose(); API.alParar?.(); }
@@ -1183,6 +1201,7 @@ function vistaParametros(v) {
         <label>Avisar cisternas si la autonomía es menor a (h)<input type="number" id="pAl" value="${P.alertaHoras}" min="1" ${dis}></label>
         <label>Crítico por debajo de (h)<input type="number" id="pCr" value="${P.criticoHoras}" min="1" ${dis}></label>
         <label>Pozo que abastece a producción<select id="pPp" ${dis}>${P.pozos.map(p => `<option value="${p.id}" ${p.id === (P.pozoProduccion || 'p2') ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>
+        <label>Pozo que abastece a planta de hielo<select id="pPh" ${dis}>${P.pozos.map(p => `<option value="${p.id}" ${p.id === (P.pozoHielo || 'p1') ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>
       </div></div>
     <div class="card c12"><h3>Pozos y módulos</h3><div class="hint">Si cambian las medidas, actualice también el factor de volumen de cada pozo en el formato R-303.</div>
       <div class="scroll"><table class="tbl"><thead><tr><th>Pozo</th><th class="r">Largo (m)</th><th class="r">Ancho (m)</th><th class="r">Alto (m)</th><th class="r">Área</th><th class="r">Capacidad</th></tr></thead><tbody>
@@ -1200,7 +1219,7 @@ function vistaParametros(v) {
     const n = (s) => Number(String(s).replace(',', '.'));
     const pozos = P.pozos.map(p => ({ ...p })); v.querySelectorAll('[data-pz]').forEach(i => { const [k, c] = i.dataset.pz.split(':'); pozos[+k][c] = n(i.value); });
     const modulos = P.modulos.map(m => ({ ...m })); v.querySelectorAll('[data-md]').forEach(i => modulos[+i.dataset.md].caudal = n(i.value));
-    const nuevo = { pozos, modulos, retrolavado: { veces: n($('#pRv').value), minutos: n($('#pRm').value) }, umbral: n($('#pUm').value), reservaPct: n($('#pRe').value), alertaHoras: n($('#pAl').value), criticoHoras: n($('#pCr').value), pozoProduccion: $('#pPp').value, actualizado: new Date().toISOString(), actualizadoPor: ctx.perfil?.nombre || ctx.user.email };
+    const nuevo = { pozos, modulos, retrolavado: { veces: n($('#pRv').value), minutos: n($('#pRm').value) }, umbral: n($('#pUm').value), reservaPct: n($('#pRe').value), alertaHoras: n($('#pAl').value), criticoHoras: n($('#pCr').value), pozoProduccion: $('#pPp').value, pozoHielo: $('#pPh').value, actualizado: new Date().toISOString(), actualizadoPor: ctx.perfil?.nombre || ctx.user.email };
     b.disabled = true;
     try { await setDoc(doc(db, 'datos', 'agua', 'config', 'parametros'), nuevo); ST.P = { ...PARAM_BASE, ...nuevo }; toast('Parámetros guardados.'); render(); sincronizarPublico().catch(() => {}); }
     catch (e) { b.disabled = false; toast('No se pudo guardar: ' + (e.code || e.message), 'err'); }
