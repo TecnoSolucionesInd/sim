@@ -75,19 +75,20 @@ service cloud.firestore {
       allow read: if esAdmin() || activo();
     }
 
-    // Materiales e inventario descuenta stock con los registros del R-302 y lee el flujo del R-301
-    match /datos/fmt/{coleccion}/{resto=**} {
-      allow read: if coleccion in ['registros', 'plantillas'] && puedeLeer('mat');
+    // Acceso mínimo desde otros aplicativos: cada uno lee solo los formatos que usa (no el resto de registros)
+    // Materiales (stock con el R-302, flujo del R-301) y Ósmosis inversa leen R-301 y R-302; Agua de planta, el R-303
+    match /datos/fmt/registros/{id} {
+      allow read: if resource.data.codigo == 'R-301' && (puedeLeer('mat') || puedeLeer('oi'));
+      allow read: if resource.data.codigo == 'R-302' && (puedeLeer('mat') || puedeLeer('oi'));
+      allow read: if resource.data.codigo == 'R-303' && puedeLeer('agua');
     }
-
-    // Ósmosis inversa analiza los registros R-301 y R-302 (solo lectura)
-    match /datos/fmt/{coleccion}/{resto=**} {
-      allow read: if coleccion in ['registros', 'plantillas'] && puedeLeer('oi');
+    // Plantillas de formatos (para interpretar los registros)
+    match /datos/fmt/plantillas/{resto=**} {
+      allow read: if puedeLeer('mat') || puedeLeer('oi') || puedeLeer('agua');
     }
-
-    // Agua de planta lee las muestras del R-303 y los turnos de la configuración de formatos
-    match /datos/fmt/{coleccion}/{resto=**} {
-      allow read: if coleccion in ['registros', 'plantillas', 'config'] && puedeLeer('agua');
+    // Agua de planta lee los turnos de la configuración de formatos
+    match /datos/fmt/config/{resto=**} {
+      allow read: if puedeLeer('agua');
     }
 
     // Registro de formatos: plantillas y configuración solo las modifica el rol Admin del aplicativo
@@ -97,13 +98,14 @@ service cloud.firestore {
     }
 
     // Vista pública del estado del agua (sin login): solo lecturas del R-303, sin nombres ni firmas
+    // (un usuario de solo lectura ya no puede escribir en la vista pública)
     match /publico/agua/{resto=**} {
       allow read: if true;
-      allow write: if puedeEscribir('fmt') || puedeLeer('agua');
+      allow write: if puedeEscribir('fmt') || puedeEscribir('agua');
     }
     match /publico/agua {
       allow read: if true;
-      allow write: if puedeEscribir('fmt') || puedeLeer('agua');
+      allow write: if puedeEscribir('fmt') || puedeEscribir('agua');
     }
 
     // Registros llenados: los crea quien los firma; el supervisor aprueba u observa; el autor corrige lo observado.
