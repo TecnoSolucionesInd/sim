@@ -381,6 +381,9 @@ Ver **REDISENO.md** (archivo de continuación: qué está hecho, qué falta y c�
 común, Administración, Equipos, Plan, Informes, Formatos, Agua y Materiales. Hechos también Costos (falta verlo con datos reales y su PDF) y la plantilla. Congelamiento va por fases y se queda oscuro con el tema de la portada (`apps/cong/tema.css`): fases 1 (base) y 2 (gráficas) hechas; falta el detalle (fase 3).
 
 ## Bitácora
+- 2026-12-04: Formatos de ósmosis públicos: se publican **todos los estados salvo anulados** (por revisar, observados, aprobados),
+  con estado, filtro por estado, marca de agua POR REVISAR / OBSERVADO y la observación de la revisión. La copia se actualiza al
+  enviar, corregir, observar, aprobar y anular (huella del contenido en `ids`); escribe quien tiene escritura en Formatos.
 - 2026-12-04: **Formatos de ósmosis públicos** (`apps/oi/formatos.html`, sin login): R-301 y R-302 **aprobados**, solo lectura.
   Lista con filtros (formato, fechas, búsqueda), vista de la hoja, PDF por formato o de hasta 60 filtrados, Excel con hojas
   Registros y Lecturas (formato largo: una fila por valor, con equipo/punto y unidad). Copia en `publico/osmosis`

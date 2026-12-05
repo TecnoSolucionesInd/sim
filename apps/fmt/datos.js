@@ -186,6 +186,7 @@ export async function enviarRegistro(paquete) {
     });
   }
   await publicarAgua(reg.id, { ...reg, numero });
+  await publicarOsm({ ...reg, numero, estado: 'enviado' });
   return numero;
 }
 
@@ -199,6 +200,12 @@ async function publicarAgua(id, reg) {
   } catch (e) { console.warn('Vista pública del agua no actualizada:', e.code || e.message); }
 }
 
+// R-301 / R-302: copia a la vista pública de formatos de ósmosis (si falla, el registro ya quedó guardado)
+async function publicarOsm(reg) {
+  if (!CODIGOS_OSMOSIS.includes(reg.codigo)) return;
+  await publicarOsmosis(db, [reg]).catch(e => console.warn('Vista pública de ósmosis no actualizada:', e.code || e.message));
+}
+
 // Reenvío de un registro observado, ya corregido por su autor
 export async function reenviarRegistro(paquete) {
   const { reg, fotos = {} } = paquete;
@@ -209,6 +216,7 @@ export async function reenviarRegistro(paquete) {
   });
   for (const [campo, data] of Object.entries(fotos)) await setDoc(doc(colFotos(id), campo), { data });
   await publicarAgua(id, { ...reg, estado: 'enviado' });
+  await publicarOsm({ ...reg, estado: 'enviado' });
 }
 
 export async function aprobarRegistro(reg, { nombre, usuario, uid: uidUsr, indiceFirma }) {
@@ -217,8 +225,7 @@ export async function aprobarRegistro(reg, { nombre, usuario, uid: uidUsr, indic
   if (indiceFirma >= 0) firmas[indiceFirma] = { nombre, usuario, uid: uidUsr, fechaHora: ahora };
   const cambios = { estado: 'aprobado', firmas, aprobadoPor: uidUsr, aprobadoPorNombre: nombre, aprobado: ahora };
   await updateDoc(refRegistro(reg.id), { ...cambios, historial: arrayUnion({ estado: 'aprobado', usuario: nombre, fechaHora: ahora }) });
-  // R-301 / R-302: copia a la vista pública de ósmosis (si falla, el registro ya quedó aprobado)
-  if (CODIGOS_OSMOSIS.includes(reg.codigo)) await publicarOsmosis(db, [{ ...reg, ...cambios }]).catch(e => console.warn('Vista pública de ósmosis no actualizada:', e.code || e.message));
+  await publicarOsm({ ...reg, ...cambios });
   return { ...cambios, historial: [...(reg.historial || []), { estado: 'aprobado', usuario: nombre, fechaHora: ahora }] };
 }
 
@@ -226,6 +233,7 @@ export async function observarRegistro(reg, { nombre, comentario }) {
   const ahora = new Date().toISOString();
   const cambios = { estado: 'observado', observacion: { comentario, usuario: nombre, fechaHora: ahora } };
   await updateDoc(refRegistro(reg.id), { ...cambios, historial: arrayUnion({ estado: 'observado', usuario: nombre, fechaHora: ahora, comentario }) });
+  await publicarOsm({ ...reg, ...cambios });
   return { ...cambios, historial: [...(reg.historial || []), { estado: 'observado', usuario: nombre, fechaHora: ahora, comentario }] };
 }
 

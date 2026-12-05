@@ -54,6 +54,8 @@ table.l .r{text-align:right}
 .cod{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;background:rgba(42,120,214,.1);color:#1F5FAE}
 .cod.r302{background:rgba(235,104,52,.12);color:#B4481C}
 .al{color:var(--bad);font-weight:600}
+.es{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--card2);color:var(--ink2)}
+.es.apr{background:rgba(47,143,78,.12);color:#23703C}.es.rev{background:rgba(201,133,0,.14);color:#8A5B00}.es.obs{background:rgba(204,61,61,.12);color:#A32F2F}
 .muted{color:var(--muted)}
 .vacio{color:var(--muted);font-size:13px;padding:28px 0;text-align:center}
 .aviso{background:#FFF7E6;border:1px solid #F0D49A;color:#6B4B00;border-radius:var(--r);padding:11px 14px;margin-bottom:14px;font-size:13px;line-height:1.5}
@@ -104,11 +106,14 @@ const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct
 const fd = (f) => (f ? `${f.slice(8, 10)}-${MES[Number(f.slice(5, 7)) - 1]}-${f.slice(2, 4)}` : '—');
 const fh = (t) => { if (!t) return ''; const d = new Date(t); return `${d.getDate()} ${MES[d.getMonth()]} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const NOMBRE = { 'R-301': 'Control de operación', 'R-302': 'Consumo de insumos' };
+const EST = { enviado: ['Por revisar', 'rev'], observado: ['Observado', 'obs'], aprobado: ['Aprobado', 'apr'] };
+const estTxt = (r) => (EST[r.estado] || [r.estado || '—'])[0];
+const estPill = (r) => `<span class="es ${(EST[r.estado] || [, ''])[1]}">${esc(estTxt(r))}</span>`;
 function toast(t, k = '') { const d = document.createElement('div'); d.className = 'toast ' + k; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
 
 // ---------- datos: publico/osmosis, con copia local para leer solo lo nuevo ----------
 const LS = 'oi_formatos_pub_v1';
-const ST = { cfg: {}, regs: [], defs: {}, err: '', actualizado: '', f: { cod: '', desde: '', hasta: '', q: '' }, det: null };
+const ST = { cfg: {}, regs: [], defs: {}, err: '', actualizado: '', f: { cod: '', est: '', desde: '', hasta: '', q: '' }, det: null };
 const leerLS = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null') || { regs: {}, defs: {}, ult: '' }; } catch (e) { return { regs: {}, defs: {}, ult: '' }; } };
 const guardarLS = (c) => { try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) {} };
 
@@ -129,14 +134,15 @@ async function cargar() {
   ST.regs = Object.values(c.regs).sort((a, b) => (b.fechaOp + b.numero).localeCompare(a.fechaOp + a.numero));
 }
 
-const filtrados = () => ST.regs.filter(r => (!ST.f.cod || r.codigo === ST.f.cod) && (!ST.f.desde || r.fechaOp >= ST.f.desde) && (!ST.f.hasta || r.fechaOp <= ST.f.hasta)
+const filtrados = () => ST.regs.filter(r => (!ST.f.cod || r.codigo === ST.f.cod) && (!ST.f.est || r.estado === ST.f.est) && (!ST.f.desde || r.fechaOp >= ST.f.desde) && (!ST.f.hasta || r.fechaOp <= ST.f.hasta)
   && (!ST.f.q || `${r.numero} ${r.turno} ${(r.equipos || []).join(' ')}`.toLowerCase().includes(ST.f.q.toLowerCase())));
 
 // ---------- hoja ----------
 function hoja(r) {
   const f = ST.defs[claveDef(r)];
   if (!f) return '';
-  return renderHoja({ cfg: { ...ST.cfg, prefijo: f.prefijo || ST.cfg.prefijo }, codigo: r.codigo, def: f.def, version: r.version, revision: r.revision, fecha: r.fechaRev, reg: { ...r, fotos: {} } });
+  const marca = r.estado === 'observado' ? 'OBSERVADO' : r.estado === 'enviado' ? 'POR REVISAR' : '';
+  return renderHoja({ cfg: { ...ST.cfg, prefijo: f.prefijo || ST.cfg.prefijo }, codigo: r.codigo, def: f.def, version: r.version, revision: r.revision, fecha: r.fechaRev, marca, reg: { ...r, fotos: {} } });
 }
 
 // ---------- Excel: hoja de registros y lecturas en formato largo (una fila por valor), lista para tablas dinámicas ----------
@@ -145,7 +151,7 @@ const numero = (x) => { if (typeof x === 'number') return x; const n = Number(St
 function lecturasDe(r) {
   const f = ST.defs[claveDef(r)], out = [];
   if (!f) return out;
-  const base = [r.numero, r.codigo, dia(r.fechaOp), r.turno || '', r.hora || ''];
+  const base = [r.numero, r.codigo, dia(r.fechaOp), r.turno || '', r.hora || '', estTxt(r)];
   for (const s of f.def.secciones || []) {
     if (s.tipo === 'campos') {
       for (const cf of s.campos || []) {
@@ -179,12 +185,12 @@ async function excel() {
   if (!l.length) return toast('No hay formatos en el filtro.', 'err');
   try {
     const X = await cargarXlsx(), wb = X.utils.book_new();
-    const reg = [['N° de registro', 'Código', 'Formato', 'Fecha', 'Turno', 'Hora', 'Ubicación', 'Equipos', 'Alertas', 'Observaciones / acción correctiva', 'Aprobado']]
-      .concat(l.map(r => [r.numero, r.codigo, r.nombre || NOMBRE[r.codigo] || '', dia(r.fechaOp), r.turno || '', r.hora || '', r.ubicacion || '', (r.equipos || []).join(', '), r.nAlertas || 0, r.observaciones || '', dia(r.aprobado)]));
+    const reg = [['N° de registro', 'Código', 'Formato', 'Fecha', 'Turno', 'Hora', 'Estado', 'Ubicación', 'Equipos', 'Alertas', 'Observaciones / acción correctiva', 'Observación de la revisión', 'Aprobado']]
+      .concat(l.map(r => [r.numero, r.codigo, r.nombre || NOMBRE[r.codigo] || '', dia(r.fechaOp), r.turno || '', r.hora || '', estTxt(r), r.ubicacion || '', (r.equipos || []).join(', '), r.nAlertas || 0, r.observaciones || '', r.observacion || '', dia(r.aprobado)]));
     const OPT = { cellDates: true, dateNF: 'dd/mm/yyyy' };
-    const w1 = X.utils.aoa_to_sheet(reg, OPT); w1['!cols'] = [20, 8, 34, 11, 9, 7, 18, 24, 8, 44, 11].map(w => ({ wch: w }));
-    const lec = [['N° de registro', 'Código', 'Fecha', 'Turno', 'Hora', 'Sección', 'Parámetro', 'Equipo / punto', 'Valor', 'Unidad']].concat(...l.map(lecturasDe));
-    const w2 = X.utils.aoa_to_sheet(lec, OPT); w2['!cols'] = [20, 8, 11, 9, 7, 30, 34, 18, 12, 10].map(w => ({ wch: w })); w2['!autofilter'] = { ref: `A1:J${lec.length}` };
+    const w1 = X.utils.aoa_to_sheet(reg, OPT); w1['!cols'] = [20, 8, 34, 11, 9, 7, 12, 18, 24, 8, 44, 40, 11].map(w => ({ wch: w }));
+    const lec = [['N° de registro', 'Código', 'Fecha', 'Turno', 'Hora', 'Estado', 'Sección', 'Parámetro', 'Equipo / punto', 'Valor', 'Unidad']].concat(...l.map(lecturasDe));
+    const w2 = X.utils.aoa_to_sheet(lec, OPT); w2['!cols'] = [20, 8, 11, 9, 7, 12, 30, 34, 18, 12, 10].map(w => ({ wch: w })); w2['!autofilter'] = { ref: `A1:K${lec.length}` };
     X.utils.book_append_sheet(wb, w1, 'Registros');
     X.utils.book_append_sheet(wb, w2, 'Lecturas');
     const rango = `${ST.f.desde || l[l.length - 1].fechaOp}_a_${ST.f.hasta || l[0].fechaOp}`;
@@ -207,6 +213,7 @@ function lista() {
   v.innerHTML = `${ST.err ? `<div class="aviso bad">${esc(ST.err)}</div>` : ''}
     <div class="tb">
       <label>Formato<select id="fCod"><option value="">R-301 y R-302</option><option value="R-301">R-301 · Control de operación</option><option value="R-302">R-302 · Consumo de insumos</option></select></label>
+      <label>Estado<select id="fEs"><option value="">Todos</option><option value="aprobado">Aprobados</option><option value="enviado">Por revisar</option><option value="observado">Observados</option></select></label>
       <label>Desde<input type="date" id="fDe" value="${ST.f.desde}"></label>
       <label>Hasta<input type="date" id="fHa" value="${ST.f.hasta}"></label>
       <label>Buscar<input type="search" id="fQ" placeholder="N°, turno o equipo" value="${esc(ST.f.q)}"></label>
@@ -220,16 +227,16 @@ function lista() {
       <div class="k"><small>Formatos en el filtro</small><b class="num">${l.length}</b><span>${l.filter(r => r.codigo === 'R-301').length} R-301 · ${l.filter(r => r.codigo === 'R-302').length} R-302</span></div>
       <div class="k"><small>Periodo</small><b class="num">${l.length ? `${fd(l[l.length - 1].fechaOp)}` : '—'}</b><span>${l.length ? `hasta ${fd(l[0].fechaOp)} · ${meses} mes${meses === 1 ? '' : 'es'}` : 'Sin formatos'}</span></div>
       <div class="k"><small>Valores fuera de rango</small><b class="num ${al ? 'al' : ''}">${al}</b><span>en ${l.filter(r => r.nAlertas).length} formatos</span></div>
-      <div class="k"><small>Total publicado</small><b class="num">${ST.regs.length}</b><span>Solo formatos aprobados</span></div>
+      <div class="k"><small>Estado</small><b class="num">${l.filter(r => r.estado === 'aprobado').length}<em style="font-size:12px;font-weight:500;font-style:normal;color:var(--ink2);margin-left:4px">aprobados</em></b><span>${l.filter(r => r.estado === 'enviado').length} por revisar · ${l.filter(r => r.estado === 'observado').length} observados</span></div>
     </div>
     <div class="card">${l.length ? `<div class="tw"><table class="l">
-      <thead><tr><th>N° de registro</th><th>Formato</th><th>Fecha</th><th>Turno</th><th class="xs">Equipos</th><th class="r">Fuera de rango</th></tr></thead>
-      <tbody>${l.map(r => `<tr data-id="${esc(r.id)}"><td class="num"><b>${esc(r.numero)}</b></td><td><span class="cod ${r.codigo === 'R-302' ? 'r302' : ''}">${esc(r.codigo)}</span> <span class="muted xs">${esc(NOMBRE[r.codigo] || '')}</span></td><td class="num">${fd(r.fechaOp)}${r.hora ? ` <span class="muted">${esc(r.hora)}</span>` : ''}</td><td>${esc(r.turno || '—')}</td><td class="xs muted">${esc((r.equipos || []).join(', ') || '—')}</td><td class="r num ${r.nAlertas ? 'al' : 'muted'}">${r.nAlertas || '—'}</td></tr>`).join('')}</tbody>
+      <thead><tr><th>N° de registro</th><th>Formato</th><th>Fecha</th><th>Turno</th><th>Estado</th><th class="xs">Equipos</th><th class="r">Fuera de rango</th></tr></thead>
+      <tbody>${l.map(r => `<tr data-id="${esc(r.id)}"><td class="num"><b>${esc(r.numero)}</b></td><td><span class="cod ${r.codigo === 'R-302' ? 'r302' : ''}">${esc(r.codigo)}</span> <span class="muted xs">${esc(NOMBRE[r.codigo] || '')}</span></td><td class="num">${fd(r.fechaOp)}${r.hora ? ` <span class="muted">${esc(r.hora)}</span>` : ''}</td><td>${esc(r.turno || '—')}</td><td>${estPill(r)}</td><td class="xs muted">${esc((r.equipos || []).join(', ') || '—')}</td><td class="r num ${r.nAlertas ? 'al' : 'muted'}">${r.nAlertas || '—'}</td></tr>`).join('')}</tbody>
     </table></div>` : `<div class="vacio">${ST.regs.length ? 'Ningún formato coincide con el filtro.' : 'Aún no hay formatos publicados.'}</div>`}</div>
-    <div class="pie">Copia de solo lectura de los formatos aprobados. Las firmas se muestran como «Firmado»; no incluye fotos.</div>`;
-  $('#fCod').value = ST.f.cod;
-  const fil = () => { ST.f = { cod: $('#fCod').value, desde: $('#fDe').value, hasta: $('#fHa').value, q: $('#fQ').value.trim() }; lista(); const q = $('#fQ'); if (document.activeElement !== q && ST.f.q) {} };
-  $('#fCod').onchange = fil; $('#fDe').onchange = fil; $('#fHa').onchange = fil;
+    <div class="pie">Copia de solo lectura de los formatos registrados (excepto anulados). Las firmas se muestran como «Firmado»; no incluye fotos.</div>`;
+  $('#fCod').value = ST.f.cod; $('#fEs').value = ST.f.est;
+  const fil = () => { ST.f = { cod: $('#fCod').value, est: $('#fEs').value, desde: $('#fDe').value, hasta: $('#fHa').value, q: $('#fQ').value.trim() }; lista(); const q = $('#fQ'); if (document.activeElement !== q && ST.f.q) {} };
+  $('#fCod').onchange = fil; $('#fEs').onchange = fil; $('#fDe').onchange = fil; $('#fHa').onchange = fil;
   $('#fQ').oninput = () => { clearTimeout(fil.t); fil.t = setTimeout(() => { fil(); const q = $('#fQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); };
   $('#bXls').onclick = excel; $('#bPdf').onclick = pdfLote;
   v.querySelectorAll('tr[data-id]').forEach(t => t.onclick = () => abrir(t.dataset.id));
@@ -242,9 +249,10 @@ function abrir(id) {
   $('#view').innerHTML = `<div class="det">
     <div class="bar">
       <button class="btn" id="bVol"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>Volver</button>
-      <h2>${esc(r.numero)} · ${esc(r.codigo)} ${esc(NOMBRE[r.codigo] || '')}<small>${fechaTxt(r.fechaOp)}${r.turno ? ' · ' + esc(r.turno) : ''}${r.nAlertas ? ` · <span class="al">${r.nAlertas} fuera de rango</span>` : ''}</small></h2>
+      <h2>${esc(r.numero)} · ${esc(r.codigo)} ${esc(NOMBRE[r.codigo] || '')}<small>${estPill(r)} ${fechaTxt(r.fechaOp)}${r.turno ? ' · ' + esc(r.turno) : ''}${r.nAlertas ? ` · <span class="al">${r.nAlertas} fuera de rango</span>` : ''}</small></h2>
       <button class="btn pri" id="bUno"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Descargar PDF</button>
     </div>
+    ${r.estado === 'observado' && r.observacion ? `<div class="aviso"><b>Observado en la revisión:</b> ${esc(r.observacion)}</div>` : ''}
     ${f ? `<div class="prev" id="dBox"><div id="dHoja">${hoja(r)}</div></div>` : '<div class="aviso">No se encontró la versión del formato con la que se llenó este registro.</div>'}
   </div>`;
   window.scrollTo(0, 0);
