@@ -381,6 +381,13 @@ Ver **REDISENO.md** (archivo de continuación: qué está hecho, qué falta y c�
 común, Administración, Equipos, Plan, Informes, Formatos, Agua y Materiales. Hechos también Costos (falta verlo con datos reales y su PDF) y la plantilla. Congelamiento va por fases y se queda oscuro con el tema de la portada (`apps/cong/tema.css`): fases 1 (base) y 2 (gráficas) hechas; falta el detalle (fase 3).
 
 ## Bitácora
+- 2026-12-04: **Formatos de ósmosis públicos** (`apps/oi/formatos.html`, sin login): R-301 y R-302 **aprobados**, solo lectura.
+  Lista con filtros (formato, fechas, búsqueda), vista de la hoja, PDF por formato o de hasta 60 filtrados, Excel con hojas
+  Registros y Lecturas (formato largo: una fila por valor, con equipo/punto y unidad). Copia en `publico/osmosis`
+  (`core/osmosis-publico.js`): sin nombres, firmas manuscritas, historial ni fotos (firmas como «Firmado»). Se publica al aprobar
+  en Registro de formatos, se retira al anular y el Admin la sincroniza completa al abrir Ósmosis inversa (enlace "Enlace público
+  de formatos" en la cabecera). La página guarda copia local y solo lee lo nuevo. Regla nueva `publico/osmosis` (escriben
+  revisores de formatos y Admin de Ósmosis).
 - 2026-12-04: Reglas — **acceso mínimo**: Agua, Ósmosis y Materiales ya no leen todos los registros de formatos, solo los que
   usan (R-303; R-301 y R-302), por documento y en consultas con `where('codigo','==',…)`. La vista pública del agua solo la
   escriben usuarios con escritura en Agua o Formatos (antes bastaba lectura de Agua). Publicar `firestore.rules`.

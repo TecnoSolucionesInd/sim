@@ -11,6 +11,7 @@ import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBa
 import { db } from '../../core/core.js';
 import { CONFIG_BASE, clonar, mesClave } from './modelo.js';
 import { muestraPublica } from '../../core/agua.js';
+import { publicarOsmosis, CODIGOS_OSMOSIS } from '../../core/osmosis-publico.js';
 
 const APP = 'fmt';
 const refConfig = () => doc(db, 'datos', APP, 'config', 'general');
@@ -216,6 +217,8 @@ export async function aprobarRegistro(reg, { nombre, usuario, uid: uidUsr, indic
   if (indiceFirma >= 0) firmas[indiceFirma] = { nombre, usuario, uid: uidUsr, fechaHora: ahora };
   const cambios = { estado: 'aprobado', firmas, aprobadoPor: uidUsr, aprobadoPorNombre: nombre, aprobado: ahora };
   await updateDoc(refRegistro(reg.id), { ...cambios, historial: arrayUnion({ estado: 'aprobado', usuario: nombre, fechaHora: ahora }) });
+  // R-301 / R-302: copia a la vista pública de ósmosis (si falla, el registro ya quedó aprobado)
+  if (CODIGOS_OSMOSIS.includes(reg.codigo)) await publicarOsmosis(db, [{ ...reg, ...cambios }]).catch(e => console.warn('Vista pública de ósmosis no actualizada:', e.code || e.message));
   return { ...cambios, historial: [...(reg.historial || []), { estado: 'aprobado', usuario: nombre, fechaHora: ahora }] };
 }
 
@@ -232,6 +235,7 @@ export async function anularRegistro(reg, { nombre, motivo }) {
   const cambios = { estado: 'anulado', estadoPrevio: reg.estado || null, anulacion: { motivo, usuario: nombre, fechaHora: ahora } };
   await updateDoc(refRegistro(reg.id), { ...cambios, historial: arrayUnion({ estado: 'anulado', usuario: nombre, fechaHora: ahora, comentario: motivo }) });
   if (reg.codigo === 'R-303') await deleteDoc(doc(db, 'publico', 'agua', 'muestras', reg.id)).catch(() => {});
+  if (CODIGOS_OSMOSIS.includes(reg.codigo)) await publicarOsmosis(db, [], { quitar: [reg.id] }).catch(() => {});
   return { ...cambios, historial: [...(reg.historial || []), { estado: 'anulado', usuario: nombre, fechaHora: ahora, comentario: motivo }] };
 }
 

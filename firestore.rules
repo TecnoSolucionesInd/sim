@@ -108,6 +108,16 @@ service cloud.firestore {
       allow write: if puedeEscribir('fmt') || puedeEscribir('agua');
     }
 
+    // Vista pública de formatos de ósmosis (sin login): R-301 y R-302 aprobados, sin nombres ni firmas
+    match /publico/osmosis/{resto=**} {
+      allow read: if true;
+      allow write: if esRevisorFmt() || esAdminDe('oi');
+    }
+    match /publico/osmosis {
+      allow read: if true;
+      allow write: if esRevisorFmt() || esAdminDe('oi');
+    }
+
     // Registros llenados: los crea quien los firma; el supervisor aprueba u observa; el autor corrige lo observado.
     // Un registro aprobado ya no se modifica.
     match /datos/fmt/registros/{id} {

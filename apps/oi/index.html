@@ -25,6 +25,7 @@ button{font:inherit;cursor:pointer}
 #hd .tt{flex:1;min-width:200px}
 #hd .meta{font-size:12px;color:#9FB1C3;text-align:right}
 #hd .meta b{color:#fff;font-weight:600}
+#hd .lnk{background:none;border:0;padding:0;margin-top:3px;color:#7FE0D9;font-size:12px;text-decoration:underline;text-underline-offset:2px}
 #tabs{display:flex;gap:2px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
 #tabs::-webkit-scrollbar{display:none}
 #tabs button{background:transparent;border:0;color:var(--navink);padding:10px 16px;font-size:13.5px;border-bottom:3px solid transparent;white-space:nowrap}
@@ -141,6 +142,7 @@ button{font:inherit;cursor:pointer}
 import { iniciarApp } from '../../core/core.js';
 import { getDocs, collection, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import * as K from './calculo.js';
+import { publicarOsmosis } from '../../core/osmosis-publico.js';
 
 const ctx = await iniciarApp({ appId: 'oi', layout: 'minimo' });
 const db = ctx.db;
@@ -175,6 +177,8 @@ async function cargar() {
     ]);
     const vig = (s) => lista(s).filter(r => r.estado !== 'anulado'); // los anulados no cuentan
     ST.regs301 = vig(a); ST.regs302 = vig(b); ST.pl301 = lista(p); ST.err = '';
+    // el Admin mantiene al día la vista pública de formatos (solo aprobados, sin nombres ni firmas)
+    if (ctx.esAdmin) publicarOsmosis(db, [...ST.regs301, ...ST.regs302], { completo: true }).then(n => { if (n) console.info('Vista pública de ósmosis: ' + n + ' cambios'); }).catch(e => console.warn('Vista pública de ósmosis no sincronizada:', e.code || e.message));
   } catch (e) {
     ST.err = e.code === 'permission-denied'
       ? 'No se pudieron leer los registros de formatos: publique las reglas de Firestore actualizadas (permiten a este aplicativo leer los R-301 y R-302).'
@@ -231,7 +235,13 @@ function eventosBarra() {
 function render() {
   CH.forEach(c => c.destroy()); CH = [];
   tabs();
-  $('#meta').innerHTML = `Hoy <b>${fdl(hoy)}</b>`;
+  $('#meta').innerHTML = `Hoy <b>${fdl(hoy)}</b>${ctx.esAdmin ? '<br><button id="bPubF" class="lnk" title="Enlace sin inicio de sesión: formatos aprobados, solo lectura y descarga">Enlace público de formatos</button>' : ''}`;
+  const bp = $('#bPubF');
+  if (bp) bp.onclick = async () => {
+    const url = new URL('./formatos.html', location.href.split('#')[0]).href;
+    try { await navigator.clipboard.writeText(url); toast('Enlace copiado: formatos aprobados, solo lectura y descarga.'); }
+    catch (e) { prompt('Copie el enlace público:', url); }
+  };
   const v = $('#view');
   if (!VISTAS.length) { v.innerHTML = '<div class="vacio">Su usuario no tiene módulos habilitados en este aplicativo.</div>'; return; }
   if (!VISTAS.some(x => x.id === ST.vista)) ST.vista = VISTAS[0].id;
